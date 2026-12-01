@@ -43,6 +43,7 @@ model Usuario {
   periodos         PeriodoAcademico[]
   senales          SenalAprendizaje[]
   suscripcionesPush SuscripcionPush[]
+  sesionesClase     SesionClase[]
 
   @@map("usuarios")
 }
@@ -82,6 +83,8 @@ model EventoFijo {
   uidExterno       String?   @map("uid_externo")
   vigenteDesde     DateTime? @map("vigente_desde")  // inicio del semestre
   vigenteHasta     DateTime? @map("vigente_hasta")  // fin del semestre
+  // Detalles (D28): notas para TODAS las clases de este horario [{ categoria, texto }] (src/lib/borrador/notas.ts)
+  notas            Json?
 
   creadoEn     DateTime  @default(now()) @map("creado_en")
   modificadoEn DateTime  @updatedAt @map("modificado_en")
@@ -89,10 +92,32 @@ model EventoFijo {
 
   usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   materia  Materia? @relation(fields: [materiaId], references: [id])
+  sesiones SesionClase[]
 
   @@index([usuarioId, diaSemana])
   @@unique([usuarioId, uidExterno])
   @@map("eventos_fijos")
+}
+
+/// Una clase en un día concreto (D28): notas de ESE día, otra aula, o "no hay clase" (libera el tiempo para estudiar).
+model SesionClase {
+  id            String   @id @default(uuid())
+  usuarioId     String   @map("usuario_id")
+  eventoFijoId  String   @map("evento_fijo_id")
+  fecha         DateTime @db.Date                 // el día de la clase, en la zona del usuario
+  notas         Json?
+  ubicacion     String?                           // solo ese día ("hoy en el auditorio")
+  sinClase      Boolean  @default(false) @map("sin_clase")
+
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  modificadoEn  DateTime @updatedAt @map("modificado_en")
+
+  usuario     Usuario    @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  eventoFijo  EventoFijo @relation(fields: [eventoFijoId], references: [id], onDelete: Cascade)
+
+  @@unique([eventoFijoId, fecha])
+  @@index([usuarioId, fecha])
+  @@map("sesiones_clase")
 }
 
 model Tarea {
