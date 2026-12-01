@@ -25,11 +25,11 @@ export async function calendarioDeUsuario(
   const url = origen ? `${origen}/dia` : null;
   const materia = { select: { nombre: true } } as const;
 
-  const [clases, tareas, eventos, bloques] = await Promise.all([
+  const [clases, tareas, eventos, bloques, sinClase] = await Promise.all([
     incluye.clases
       ? prisma.eventoFijo.findMany({
         where: { usuarioId, eliminadoEn: null, origen: { notIn: DE_AFUERA }, OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: desde } }] },
-        select: { id: true, titulo: true, diaSemana: true, horaInicio: true, horaFin: true, ubicacion: true, vigenteDesde: true, vigenteHasta: true, modificadoEn: true, materia },
+        select: { id: true, titulo: true, diaSemana: true, horaInicio: true, horaFin: true, ubicacion: true, vigenteDesde: true, vigenteHasta: true, modificadoEn: true, notas: true, materia },
         orderBy: [{ diaSemana: 'asc' }, { horaInicio: 'asc' }],
       })
       : [],
@@ -57,10 +57,17 @@ export async function calendarioDeUsuario(
         orderBy: { fechaInicio: 'asc' },
       })
       : [],
+    // Días sin clase (D28): se quitan de la repetición semanal
+    incluye.clases
+      ? prisma.sesionClase.findMany({ where: { usuarioId, sinClase: true, fecha: { gte: desde } }, select: { eventoFijoId: true, fecha: true } })
+      : [],
   ]);
+  const sinClasePor = new Map<string, string[]>();
+  for (const x of sinClase) sinClasePor.set(x.eventoFijoId, [...(sinClasePor.get(x.eventoFijoId) ?? []), x.fecha.toISOString().slice(0, 10)]);
 
   const lista: EventoIcs[] = [
-    ...clases.map((c) => claseAIcs({ ...c, materia: c.materia?.nombre ?? null }, zona, ahora)).filter((e): e is EventoIcs => e !== null),
+    ...clases.map((c) => claseAIcs({ ...c, materia: c.materia?.nombre ?? null, sinClase: sinClasePor.get(c.id) }, zona, ahora))
+      .filter((e): e is EventoIcs => e !== null),
     ...tareas.map((t) => tareaAIcs({ ...t, materia: t.materia?.nombre ?? null }, zona, url)),
     ...eventos.map((e) => eventoAIcs({ ...e, materia: e.materia?.nombre ?? null })),
     ...bloques.map((b) => bloqueAIcs({

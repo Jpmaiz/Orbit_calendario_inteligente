@@ -27,7 +27,7 @@ export type HuecosDelDia = { dia: string; diaSemana: number; huecos: Hueco[]; li
 
 /** Clase semanal tal como está en la base (EventoFijo). */
 export type ClaseSemanal = {
-  titulo: string; diaSemana: number; horaInicio: string; horaFin: string;
+  id?: string; titulo: string; diaSemana: number; horaInicio: string; horaFin: string;
   vigenteDesde: Date | null; vigenteHasta: Date | null;
 };
 
@@ -74,11 +74,15 @@ const redondearAbajo = (fecha: Date, pasoMin: number) => new Date(Math.floor(fec
 // ───────────────────────── Ocupaciones ─────────────────────────
 
 /** Repite cada clase semanal en los días del rango en que está vigente. */
-export function ocupacionesDeClases(clases: ClaseSemanal[], desde: Date, hasta: Date, zona: string): Ocupacion[] {
+/** @param sinClase días en que esa clase no hay ("<claseId>|AAAA-MM-DD", D28): ese tiempo queda libre. */
+export function ocupacionesDeClases(
+  clases: ClaseSemanal[], desde: Date, hasta: Date, zona: string, sinClase: Set<string> = new Set(),
+): Ocupacion[] {
   const salida: Ocupacion[] = [];
   for (const dia of diasEntre(desde, hasta, zona)) {
     for (const c of clases) {
       if (c.diaSemana !== dia.diaSemana) continue;
+      if (c.id && sinClase.has(`${c.id}|${claveDia(dia)}`)) continue;
       const inicio = instanteEnZona(dia, c.horaInicio, zona);
       const fin = instanteEnZona(dia, c.horaFin, zona);
       if (c.vigenteDesde && c.vigenteDesde > fin) continue;

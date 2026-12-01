@@ -36,7 +36,7 @@ export type ContextoDeUsuario = {
 export async function cargarContextoPlan(
   usuarioId: string, desde: Date, hasta: Date, ahora: Date, tareaId?: string, materiaId?: string | null,
 ): Promise<ContextoDeUsuario> {
-  const [zona, clases, eventos, bloques, propiosFuturos, examenes, ritmo] = await Promise.all([
+  const [zona, clases, eventos, bloques, propiosFuturos, examenes, ritmo, sinClase] = await Promise.all([
     zonaDeUsuario(usuarioId),
     prisma.eventoFijo.findMany({
       where: {
@@ -46,7 +46,7 @@ export async function cargarContextoPlan(
           { OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: desde } }] },
         ],
       },
-      select: { titulo: true, diaSemana: true, horaInicio: true, horaFin: true, vigenteDesde: true, vigenteHasta: true },
+      select: { id: true, titulo: true, diaSemana: true, horaInicio: true, horaFin: true, vigenteDesde: true, vigenteHasta: true },
     }),
     prisma.evento.findMany({
       where: {
@@ -82,11 +82,16 @@ export async function cargarContextoPlan(
       select: { titulo: true, fechaLimite: true, duracionMin: true },
     }),
     ritmoDeUsuario(usuarioId),
+    // Días en que una clase no hay (D28): ese tiempo queda libre para estudiar
+    prisma.sesionClase.findMany({
+      where: { usuarioId, sinClase: true, fecha: { gte: new Date(desde.getTime() - 2 * 86_400_000), lte: new Date(hasta.getTime() + 2 * 86_400_000) } },
+      select: { eventoFijoId: true, fecha: true },
+    }),
   ]);
 
   const ajenos = bloques.filter((b) => b.tareaId !== tareaId);
   const ocupaciones: Ocupacion[] = [
-    ...ocupacionesDeClases(clases, desde, hasta, zona),
+    ...ocupacionesDeClases(clases, desde, hasta, zona, new Set(sinClase.map((x) => `${x.eventoFijoId}|${x.fecha.toISOString().slice(0, 10)}`))),
     ...eventos.map((e) => ({ inicio: e.inicio, fin: e.fin ?? new Date(e.inicio.getTime() + HORA_MS), titulo: e.titulo })),
     ...ajenos.map((b) => ({ inicio: b.fechaInicio, fin: b.fechaFin, titulo: `Estudio: ${b.tarea.titulo}` })),
     ...examenes.map((t) => ({ inicio: t.fechaLimite, fin: new Date(t.fechaLimite.getTime() + t.duracionMin! * 60_000), titulo: t.titulo })),

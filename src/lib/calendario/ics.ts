@@ -25,6 +25,8 @@ export type EventoIcs = {
   /** Repetir cada semana hasta este instante (incluido). */
   semanalHasta?: Date | null;
   semanal?: boolean;
+  /** Días en que una clase semanal no hay (D28): EXDATE, a la misma hora local de inicio. */
+  excepciones?: Dia[];
   descripcion?: string | null;
   ubicacion?: string | null;
   categoria?: string | null;
@@ -113,6 +115,10 @@ function evento(e: EventoIcs, o: OpcionesCalendario): string[] {
   if (e.fin) l.push(propiedadMomento('DTEND', e.fin, o.zona));
   else if (e.inicio.tipo === 'dia') l.push(propiedadMomento('DTEND', { tipo: 'dia', dia: sumarUnDia(e.inicio.dia) }, o.zona));
   if (e.semanal) l.push(`RRULE:FREQ=WEEKLY${e.semanalHasta ? `;UNTIL=${utc(e.semanalHasta)}` : ''}`);
+  if (e.semanal && e.excepciones?.length && e.inicio.tipo === 'local') {
+    const hora = e.inicio.hora.replace(':', '');
+    l.push(`EXDATE;TZID=${o.zona}:${e.excepciones.map((d) => `${fechaDia(d)}T${hora}00`).join(',')}`);
+  }
   l.push(`SUMMARY:${escapar(e.resumen)}`);
   if (e.descripcion) l.push(`DESCRIPTION:${escapar(e.descripcion)}`);
   if (e.ubicacion) l.push(`LOCATION:${escapar(e.ubicacion)}`);

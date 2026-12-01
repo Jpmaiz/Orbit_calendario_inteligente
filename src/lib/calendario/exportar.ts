@@ -13,6 +13,8 @@ import { tokens } from '@/lib/texto';
 import { diaLocal, type Dia } from '@/lib/plan/huecos';
 import { instanteEnZona } from '@/lib/fechas/resolverFecha';
 import type { EventoIcs } from './ics';
+import { normalizarNotas } from '@/lib/borrador/notas';
+import { leerFecha, notasATexto } from '@/lib/clases/sesion';
 
 export const CONFIG_CALENDARIO = {
   /** Actividades y eventos: desde hace 30 días hasta dentro de un año. */
@@ -30,6 +32,10 @@ const A_SU_HORA = new Set(['examen', 'exposicion']);
 export type ClaseExport = {
   id: string; titulo: string; diaSemana: number; horaInicio: string; horaFin: string; ubicacion: string | null;
   vigenteDesde: Date | null; vigenteHasta: Date | null; materia: string | null; modificadoEn: Date;
+  /** Notas para todas las clases (D28): van a la descripción. */
+  notas?: unknown;
+  /** Días sin clase ("AAAA-MM-DD", D28): se quitan del calendario (EXDATE). */
+  sinClase?: string[];
 };
 export type TareaExport = {
   id: string; titulo: string; tipo: string; fechaLimite: Date; horaDefinida: boolean; duracionMin: number | null;
@@ -73,6 +79,8 @@ export function claseAIcs(c: ClaseExport, zona: string, ahora: Date): EventoIcs 
     fin: { tipo: 'local', dia: primera, hora: c.horaFin },
     semanal: true,
     semanalHasta: hasta,
+    excepciones: (c.sinClase ?? []).map(leerFecha).filter((d): d is NonNullable<typeof d> => d !== null && d.diaSemana === c.diaSemana),
+    descripcion: notasATexto(normalizarNotas(c.notas ?? []) ?? []),
     ubicacion: c.ubicacion,
     categoria: c.materia,
     modificado: c.modificadoEn,
