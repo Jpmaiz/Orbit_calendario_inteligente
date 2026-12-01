@@ -1,4 +1,4 @@
-# Orbit — Contexto del backend para el front (v2.16 · 24/11/2026)
+# Orbit — Contexto del backend para el front (v2.17 · 01/12/2026)
 
 > **Para la IA que lee este archivo:** eres el asistente de la compañera que construye el **frontend** de Orbit. El backend lo hace Juan Pablo (rama `jp`). Este documento es tu fuente de verdad sobre qué endpoints existen, qué devuelven y cómo deben usarse en las pantallas.
 >
@@ -8,6 +8,7 @@
 
 ## Índice
 
+★ [Novedades de la v2.17 (01/12) — ver Orbit en Google Calendar, iPhone y Outlook](#novedades-217)
 ★ [Novedades de la v2.16 (24/11) — avisos (notificaciones push)](#novedades-216)
 ★ [Novedades de la v2.15 (24/11) — PWA: se instala y funciona sin conexión](#novedades-215)
 ★ [Novedades de la v2.14 (23/11) — energía por momento del día, sin texto libre](#novedades-214)
@@ -35,6 +36,38 @@
 8. [Otras pantallas](#otras)
 9. [Lo que todavía NO existe](#pendiente)
 10. [Ejemplo completo de punta a punta](#ejemplo)
+
+---
+
+<a id="novedades-217"></a>
+## ★ Novedades de la v2.17 (01/12/2026) — Ver Orbit en Google Calendar, iPhone y Outlook
+
+Decisión D26. **Migración:** `20261201000000_calendario`. Sin paquetes nuevos.
+
+**Qué hace:** el usuario se suscribe UNA vez a un enlace privado y su calendario de siempre muestra lo de Orbit, actualizado solo
+(iPhone: minutos u horas; Google: hasta un día; eso lo decide Google). No es sincronización de dos vías: lo que se edita en Google
+no vuelve a Orbit.
+- **Clases:** se repiten cada semana hasta el fin del semestre.
+- **Examen y exposición:** a su hora, con su duración. **Entrega, tarea y proyecto:** "Vence: Informe · Redes II".
+- **Bloques de estudio guardados:** "Estudiar: Parcial 2 · Redes II" o "Repasar: …".
+- Sin alarmas: Orbit ya avisa (D25). Lo que vino importado de otro calendario no se vuelve a exportar.
+
+**Para el front — sección "Tu calendario" en Perfil** (sin texto libre):
+- `GET /api/calendario` → `{ activo, enlaces: { url, webcal, google } | null, incluye: { clases, actividades, estudio } }`.
+- Sin enlace (`activo: false`): botón **"Ver Orbit en mi calendario"** → `POST /api/calendario` (devuelve lo mismo que GET).
+- Con enlace, tres botones (el del sistema del usuario primero):
+  - **"Agregar a Google Calendar"** → abrir `enlaces.google` en pestaña nueva (ya trae el calendario listo para agregar).
+  - **"Agregar al iPhone"** (y Mac) → `location.href = enlaces.webcal` (abre "Suscribirse" del Calendario).
+  - **"Copiar enlace"** → `enlaces.url` al portapapeles (para Outlook u otros).
+- Tres interruptores → `PATCH /api/calendario { clases?, actividades?, estudio? }`: "Clases", "Exámenes, entregas y eventos",
+  "Bloques de estudio".
+- **"Descargar .ics"** → enlace a `GET /api/calendario/descargar` (copia suelta que no se actualiza).
+- **"Cambiar enlace"** → `POST /api/calendario` con confirmación ("El enlace anterior deja de funcionar; tendrás que volver a
+  agregarlo"). **"Desconectar"** → `DELETE /api/calendario`.
+- Nota fija debajo: "Google tarda hasta un día en mostrar los cambios."
+- Sin conexión: deshabilitado, como el resto de acciones.
+
+**Público (sin sesión):** `GET /api/calendario/<token>.ics` es lo que leen Google y Apple. Token inválido o cambiado → 404.
 
 ---
 

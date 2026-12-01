@@ -369,6 +369,47 @@ paths:
         "400": { description: "Misma duración, en cuartos de hora, desde ahora, antes de la fecha y sin cruzarse con nada" }
         "404": { description: Bloque no encontrado }
         "409": { description: El bloque ya empezó }
+  /api/calendario:
+    get:
+      tags: [Calendario]
+      summary: Enlace para ver Orbit en Google Calendar, iPhone u Outlook (D26)
+      responses:
+        "200": { description: "{ activo, enlaces: { url, webcal, google } | null, incluye: { clases, actividades, estudio } }" }
+    post:
+      tags: [Calendario]
+      summary: Crea el enlace privado, o lo cambia si ya había (el anterior deja de funcionar)
+      responses:
+        "200": { description: Igual que GET }
+    patch:
+      tags: [Calendario]
+      summary: Qué incluye el calendario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { clases: { type: boolean }, actividades: { type: boolean }, estudio: { type: boolean } } }
+      responses:
+        "200": { description: "{ incluye }" }
+    delete:
+      tags: [Calendario]
+      summary: Apaga el enlace
+      responses:
+        "200": { description: "{ activo: false }" }
+  /api/calendario/descargar:
+    get:
+      tags: [Calendario]
+      summary: Descarga orbit.ics (copia suelta, no se actualiza)
+      responses:
+        "200": { description: text/calendar }
+  /api/calendario/{token}.ics:
+    get:
+      tags: [Calendario]
+      summary: "Público, sin sesión: el calendario al que se suscriben Google, Apple y Outlook"
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: text/calendar }
+        "404": { description: Token inválido, cambiado o apagado }
   /api/avisos:
     get:
       tags: [Avisos]

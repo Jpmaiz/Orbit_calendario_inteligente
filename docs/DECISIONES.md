@@ -179,3 +179,15 @@ usuario toca el interruptor. Nada de texto libre: interruptores.
 **Código:** `src/lib/avisos/`, `src/app/api/avisos/`, `src/lib/pwa/avisos.ts` y el service worker (`src/app/sw.ts`); pruebas en
 `scripts/probar-avisos.ts`.
 
+### D26. Exportar a Google Calendar, iPhone y Outlook con un enlace .ics (01/12)
+**Qué:** cada usuario puede crear un enlace privado (`/api/calendario/<token>.ics`, token aleatorio de 32 letras) al que se suscribe
+una vez desde Google Calendar, el iPhone u Outlook. Incluye clases (semanales, en hora local, hasta fin de semestre), exámenes,
+entregas, eventos y bloques de estudio, cada grupo con su interruptor. "Cambiar enlace" anula el anterior. También hay descarga suelta.
+**Por qué así:** el `.ics` funciona con todos los calendarios sin pedir permisos de Google (la API de Google exige verificación de la
+app para permisos sensibles). La suscripción se actualiza sola; Google decide cada cuánto (hasta un día).
+**Reglas:** sin alarmas (Orbit ya avisa, D25); un UID estable por cosa (`tarea-<id>@orbit-calendario`) para que el calendario
+actualice en vez de duplicar; lo que vino de otro calendario (origen `ics`/`google`) no se exporta, y al importar se descartará todo UID
+con `@orbit-calendario` (evita el bucle Google ↔ Orbit). Exámenes sin duración: 1 h; sin hora definida: todo el día.
+**Código:** `src/lib/calendario/` (ics.ts sin dependencias, exportar.ts puro, cargar.ts con la base) y `src/app/api/calendario/`;
+pruebas en `scripts/probar-calendario.ts`, validadas además con un lector .ics independiente (ical.js).
+
