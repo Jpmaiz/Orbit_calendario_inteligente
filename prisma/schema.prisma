@@ -108,7 +108,8 @@ model Tarea {
   
   estado              String    @default("pendiente")
   completadaEn        DateTime? @map("completada_en")
-  origen              String    @default("manual")
+  origen              String    @default("manual")              // manual | texto | foto | ics
+  uidExterno          String?   @map("uid_externo")             // UID del .ics importado, para no duplicar al reimportar (D27)
 
   dificultad          Int?
   planIA              Json?     @map("plan_ia")
@@ -141,6 +142,7 @@ model Tarea {
   @@index([usuarioId, fechaLimite])
   @@index([usuarioId, estado])
   @@index([venceConId])
+  @@unique([usuarioId, uidExterno])
   @@map("tareas")
 }
 
