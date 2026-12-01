@@ -23,6 +23,10 @@ model Usuario {
   ritmo              Json?
   // Avisos push: { bloques, manana } (src/lib/avisos/preferencias.ts). null = todos activados
   avisos             Json?
+  // Calendario exportado (D26): { clases, actividades, estudio } (src/lib/calendario/preferencias.ts). null = todo incluido
+  calendario         Json?
+  // Enlace privado de suscripción .ics (/api/calendario/<token>.ics). null = sin enlace
+  calendarioToken    String?   @unique @map("calendario_token")
 
   creadoEn       DateTime  @default(now()) @map("creado_en")
   modificadoEn   DateTime  @updatedAt @map("modificado_en")
