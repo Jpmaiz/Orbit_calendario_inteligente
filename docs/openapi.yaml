@@ -410,6 +410,62 @@ paths:
       responses:
         "200": { description: text/calendar }
         "404": { description: Token inválido, cambiado o apagado }
+  /api/importar/leer:
+    post:
+      tags: [Calendario]
+      summary: Lee un .ics, el .zip de Google o un enlace y devuelve la lista para revisar (no guarda nada) (D27)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { archivo: { type: string, format: binary } } }
+          application/json:
+            schema: { type: object, required: [enlace], properties: { enlace: { type: string } } }
+      responses:
+        "200": { description: "{ importacionId, fuente, resumen, ignorados, ia, items, advertencias }" }
+        "400": { description: "{ error } con un mensaje para mostrar" }
+  /api/importar/confirmar:
+    post:
+      tags: [Calendario]
+      summary: Guarda lo marcado (solo decisiones del usuario; idempotente)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [importacionId, items]
+              properties:
+                importacionId: { type: string }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [indice]
+                    properties:
+                      indice: { type: integer }
+                      materia: { type: object }
+                      tipo: { type: string, enum: [examen, tarea, entrega, proyecto, exposicion] }
+                      esLaMisma: { type: boolean }
+      responses:
+        "201": { description: "{ importacionId, creados: { tareas, eventos, clases, materias }, actualizados, omitidos }" }
+  /api/importar/deshacer:
+    post:
+      tags: [Calendario]
+      summary: Deshace una importación (hasta 7 días)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [importacionId], properties: { importacionId: { type: string } } }
+      responses:
+        "200": { description: "{ deshecha: true, borrados, restaurados }" }
+  /api/importar:
+    get:
+      tags: [Calendario]
+      summary: Últimas 5 importaciones (para "Deshacer")
+      responses:
+        "200": { description: "{ importaciones: [{ id, fecha, fuente, estado, creados, actualizados, sePuedeDeshacer }] }" }
   /api/avisos:
     get:
       tags: [Avisos]

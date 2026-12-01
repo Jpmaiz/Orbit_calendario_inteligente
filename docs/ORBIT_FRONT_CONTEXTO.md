@@ -1,4 +1,4 @@
-# Orbit — Contexto del backend para el front (v2.17 · 01/12/2026)
+# Orbit — Contexto del backend para el front (v2.18 · 01/12/2026)
 
 > **Para la IA que lee este archivo:** eres el asistente de la compañera que construye el **frontend** de Orbit. El backend lo hace Juan Pablo (rama `jp`). Este documento es tu fuente de verdad sobre qué endpoints existen, qué devuelven y cómo deben usarse en las pantallas.
 >
@@ -8,6 +8,7 @@
 
 ## Índice
 
+★ [Novedades de la v2.18 (01/12) — traer otro calendario a Orbit (.ics, .zip, Moodle)](#novedades-218)
 ★ [Novedades de la v2.17 (01/12) — ver Orbit en Google Calendar, iPhone y Outlook](#novedades-217)
 ★ [Novedades de la v2.16 (24/11) — avisos (notificaciones push)](#novedades-216)
 ★ [Novedades de la v2.15 (24/11) — PWA: se instala y funciona sin conexión](#novedades-215)
@@ -36,6 +37,47 @@
 8. [Otras pantallas](#otras)
 9. [Lo que todavía NO existe](#pendiente)
 10. [Ejemplo completo de punta a punta](#ejemplo)
+
+---
+
+<a id="novedades-218"></a>
+## ★ Novedades de la v2.18 (01/12/2026) — Traer otro calendario a Orbit
+
+Decisión D27. **Migración:** `20261201010000_importar`. **Paquetes nuevos:** `ical.js` (leer .ics) y `fflate` (abrir el .zip de Google).
+
+**Qué hace:** el usuario sube un `.ics` (o el `.zip` que exporta Google Calendar) o pega un enlace (Moodle, la "Dirección secreta en
+formato iCal" de Google, un `webcal://` de iCloud). Orbit lo lee, lo cruza con lo que ya tiene y muestra una lista para revisar. Nada se
+guarda hasta que el usuario confirma.
+- **Horario semanal:** lo que se repite cada semana es una clase fija (o rutina: gimnasio, trabajo). Una clase copiada a mano semana a
+  semana se junta en una sola.
+- **Exámenes y entregas:** lo que dice "examen", "parcial", "entrega", "vence", "due"… (Moodle incluido, con su materia).
+- **Eventos y personales:** lo demás. Lo personal suelto (una cena, un cumpleaños) viene **apagado**.
+- **No se duplica nada:** lo que ya está (por foto, mensaje u otra importación) sale como "Ya está en Orbit"; lo parecido pregunta
+  "¿Es la misma?"; si una clase cambió de hora, pregunta antes de cambiarla; lo que salió de Orbit no vuelve a entrar.
+- La IA solo ayuda con lo dudoso (¿"Lab 3 BD" es de la universidad? ¿se rinde o se asiste?) y solo ve títulos.
+
+**Endpoints:**
+- `POST /api/importar/leer` — multipart con `archivo` (.ics o .zip, máx. 4 MB) **o** JSON `{ enlace }`. Tarda hasta ~15 s.
+  → `{ importacionId, fuente: { tipo, nombre, calendarios }, resumen: { horario, actividades, eventos, personales, yaEstan, cambios },
+  ignorados: { pasados, lejanos, deOrbit, cancelados, diarios, aperturas, excepciones }, ia, items: [...], advertencias }`.
+  400 `{ error }` trae un mensaje listo para mostrar.
+- Cada ítem: `{ indice, grupo: horario|actividades|eventos|personales, clase: evento_fijo|tarea|evento, titulo, tipo, tipoSeguro,
+  inicio, fin, horaDefinida, duracionMin, diasSemana, hora, horaFin, vigencia, ubicacion, descripcion, materiaPropuesta,
+  materiaSiEsClase, estado, detalle, choques, incluir, origen }`.
+  - `estado`: `nuevo` · `ya_esta` (gris, sin interruptor) · `parecido` ("¿Es la misma?": botones **Es la misma** / **Es otra**) ·
+    `actualiza` ("Cambió la fecha…") · `horario_cambio` (botones **Actualizar** / **Dejar como está**) · `borrado` (lo borró antes; apagado).
+  - `detalle`: frase lista para mostrar. `incluir`: cómo viene marcado.
+  - `materiaPropuesta`: igual que en el borrador (vincular / crear / ninguna). Si es `ninguna` y hay `materiaSiEsClase`, mostrar
+    **"Es una materia"** (→ `{ accion: 'crear', nombre: materiaSiEsClase }`).
+  - `tipoSeguro: false` → chips para elegir el tipo (examen, entrega, tarea, proyecto, exposición).
+- `POST /api/importar/confirmar` — `{ importacionId, items: [{ indice, materia?, tipo?, esLaMisma? }] }`: van **solo los marcados**;
+  `materia` y `tipo` solo si el usuario los cambió; `esLaMisma: false` solo si tocó "Es otra". En `horario_cambio`, marcado = actualizar.
+  → 201 `{ importacionId, creados: { tareas, eventos, clases, materias }, actualizados, omitidos }`.
+- `POST /api/importar/deshacer` — `{ importacionId }` → borra lo que entró y devuelve lo cambiado. Hasta 7 días.
+- `GET /api/importar` — últimas 5 importaciones con `sePuedeDeshacer`.
+
+**Para el front:** botón **"Traer de otro calendario"** en "Tu calendario" (Perfil) y, si se puede, aceptar `.ics` en el selector de
+archivos de la captura. El detalle de la pantalla de revisión está en el traspaso del proyecto `claude/para-front-2026-12-01-importar.md`.
 
 ---
 

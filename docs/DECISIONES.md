@@ -191,3 +191,22 @@ con `@orbit-calendario` (evita el bucle Google ↔ Orbit). Exámenes sin duraci�
 **Código:** `src/lib/calendario/` (ics.ts sin dependencias, exportar.ts puro, cargar.ts con la base) y `src/app/api/calendario/`;
 pruebas en `scripts/probar-calendario.ts`, validadas además con un lector .ics independiente (ical.js).
 
+### D27. Importar calendarios .ics sin duplicar nada (01/12)
+**Qué:** el usuario trae a Orbit un `.ics`, el `.zip` de Google o un enlace (Moodle, Google, iCloud). Se lee con `ical.js` (zonas de
+Google, Outlook y Moodle; repeticiones con excepciones) y el SISTEMA decide con reglas: semanal → clase fija (las copiadas a mano 3+
+semanas se juntan); "examen/parcial/entrega/vence/due" → actividad; lo demás → evento. Se descarta lo pasado, lo que está a más de 4
+meses, lo cancelado, lo diario, los "se abre" de Moodle y todo UID `@orbit-calendario` (lo que Orbit exportó, D26).
+**IA solo para lo dudoso:** una llamada con títulos y categorías (sin descripciones ni lugares) para saber si algo es de la universidad,
+si un evento sin pistas se rinde o se asiste, y a qué materia del usuario corresponde una abreviatura. Se valida todo lo que devuelve; si
+falla, se sigue con reglas. Antes de la IA, el sistema ya reconoce abreviaturas ("Ing Datos", "IO II") y una clase a la misma hora que otra.
+**Sin duplicados (lo decide el sistema):** UID guardado en tareas, eventos y clases (`uid_externo`) → reimportar reconoce "ya está",
+"cambió" o "lo borraste"; misma clase, tarea o evento creado de otra forma → "ya está" (y se le pone el UID para la próxima); parecido →
+"¿es la misma?"; misma materia y día con otra hora → "¿actualizo tu horario?"; repetido dentro del archivo → se omite. Materias por
+código, alias, nombre o categoría de Moodle: nunca se crea dos veces la misma, y lo que el usuario corrige se aprende como alias.
+**Confirmar y deshacer:** el front manda solo decisiones (qué incluir, materia, tipo, "es la misma"); fechas y UIDs salen de lo guardado al
+leer. Transacción idempotente. "Deshacer" (7 días) borra lo creado y devuelve lo cambiado.
+**Por qué:** importar es donde una app de calendario se llena de basura duplicada; aquí cada caso tiene una regla que se puede probar y
+defender, y el usuario confirma antes de que entre nada.
+**Código:** `src/lib/importar/` y `src/app/api/importar/`; pruebas en `scripts/probar-importar.ts` con .ics reales de Google, Moodle y
+Outlook (`scripts/datos-importar/`).
+
