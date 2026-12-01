@@ -210,3 +210,15 @@ defender, y el usuario confirma antes de que entre nada.
 **Código:** `src/lib/importar/` y `src/app/api/importar/`; pruebas en `scripts/probar-importar.ts` con .ics reales de Google, Moodle y
 Outlook (`scripts/datos-importar/`).
 
+### D28. Detalles de una clase: notas, "no hay clase" y ubicación (01/12)
+**Qué:** tocar una clase abre sus detalles en dos niveles. **Todas las clases** (EventoFijo.notas y ubicacion): docente, temas del
+curso, qué llevar siempre. **Solo ese día** (tabla `sesiones_clase`, una fila por clase y fecha, solo si tiene algo): notas del día,
+otra aula, o "no hay clase". Una sesión vacía no se guarda.
+**"No hay clase" sirve para algo:** el plan de estudio cuenta ese rato como libre (`ocupacionesDeClases` lo salta) y el calendario
+exportado lo quita con EXDATE, así Google y el iPhone tampoco muestran la clase ese día.
+**Ubicación:** texto opcional. Si es un lugar (no un código de aula), se ofrece "Ver en el mapa" con un enlace de búsqueda de Google
+Maps: funciona en el celular y en la PC sin clave de API ni costo.
+**Por qué:** la clase es lo que más se repite en el día de un estudiante, y lo que cambia (el tema, lo que hay que llevar, que se
+suspenda) es justo lo que se olvida. Las notas usan el mismo formato y la misma IA de categorías que las actividades.
+**Código:** `src/lib/clases/sesion.ts` (puro), `src/app/api/eventos/[id]/sesion/route.ts`; pruebas en `scripts/probar-sesiones.ts`.
+

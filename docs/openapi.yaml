@@ -410,6 +410,35 @@ paths:
       responses:
         "200": { description: text/calendar }
         "404": { description: Token inválido, cambiado o apagado }
+  /api/eventos/{id}/sesion:
+    get:
+      tags: [Horario]
+      summary: Detalles de una clase en un día (D28)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: fecha, in: query, required: true, schema: { type: string, example: "2026-12-01" } }
+      responses:
+        "200": { description: "{ clase: { id, titulo, diaSemana, horaInicio, horaFin, ubicacion, notas, materia, mapa }, fecha, sesion | null, proximas }" }
+        "400": { description: Esa clase no hay ese día }
+    put:
+      tags: [Horario]
+      summary: Notas del día, otra aula o "no hay clase" (lo que no viene se conserva)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fecha]
+              properties:
+                fecha: { type: string, example: "2026-12-01" }
+                notas: { type: array, items: { type: object, properties: { categoria: { type: string }, texto: { type: string } } } }
+                ubicacion: { type: string, nullable: true }
+                sinClase: { type: boolean }
+      responses:
+        "200": { description: "{ sesion: { notas, ubicacion, sinClase, mapa } | null }" }
   /api/importar/leer:
     post:
       tags: [Calendario]

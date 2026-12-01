@@ -1,4 +1,4 @@
-# Orbit — Contexto del backend para el front (v2.18 · 01/12/2026)
+# Orbit — Contexto del backend para el front (v2.19 · 01/12/2026)
 
 > **Para la IA que lee este archivo:** eres el asistente de la compañera que construye el **frontend** de Orbit. El backend lo hace Juan Pablo (rama `jp`). Este documento es tu fuente de verdad sobre qué endpoints existen, qué devuelven y cómo deben usarse en las pantallas.
 >
@@ -8,6 +8,7 @@
 
 ## Índice
 
+★ [Novedades de la v2.19 (01/12) — detalles de una clase: notas, "no hay clase" y ubicación](#novedades-219)
 ★ [Novedades de la v2.18 (01/12) — traer otro calendario a Orbit (.ics, .zip, Moodle)](#novedades-218)
 ★ [Novedades de la v2.17 (01/12) — ver Orbit en Google Calendar, iPhone y Outlook](#novedades-217)
 ★ [Novedades de la v2.16 (24/11) — avisos (notificaciones push)](#novedades-216)
@@ -37,6 +38,32 @@
 8. [Otras pantallas](#otras)
 9. [Lo que todavía NO existe](#pendiente)
 10. [Ejemplo completo de punta a punta](#ejemplo)
+
+---
+
+<a id="novedades-219"></a>
+## ★ Novedades de la v2.19 (01/12/2026) — Detalles de una clase
+
+Decisión D28. **Migración:** `20261201020000_detalles_clase`. Sin paquetes nuevos.
+
+**Qué hace:** al tocar una clase (la tarjeta morada) se abren sus detalles. Hay dos niveles:
+- **Solo esta clase** (ese día): notas del día ("Hoy: llevar laptop", "Tema: normalización"), otra aula solo ese día, y
+  **"No hay clase"** → ese tiempo queda libre para estudiar (el plan lo usa) y desaparece del calendario exportado.
+- **Todas las clases** de ese horario: notas generales (docente, temas del curso, qué llevar siempre) y la ubicación.
+- **Ubicación opcional con mapa:** si es un lugar (no un código de aula como "LSIS/A1-11"), el back manda `mapa` con un enlace a
+  Google Maps.
+- **Lo que viene de esa materia:** hasta 3 actividades pendientes.
+
+**Endpoints:**
+- `GET /api/eventos/[id]/sesion?fecha=AAAA-MM-DD` → `{ clase: { id, titulo, diaSemana, horaInicio, horaFin, ubicacion, notas,
+  materia, mapa }, fecha, sesion: { notas, ubicacion, sinClase, mapa } | null, proximas: [{ id, titulo, tipo, fechaLimite,
+  horaDefinida }] }`. 400 si esa clase no hay ese día.
+- `PUT /api/eventos/[id]/sesion` `{ fecha, notas?, ubicacion?, sinClase? }` (lo que no viene se conserva) → `{ sesion | null }`.
+- `PATCH /api/eventos/[id]` ahora acepta `notas` (para todas las clases) además de `ubicacion`.
+- `GET /api/agenda` trae `sesiones: [{ eventoFijoId, fecha, notas, ubicacion, sinClase }]` para pintar las tarjetas: "Sin clase"
+  (y contar ese rato como libre), un ícono si hay notas y el aula del día si cambió.
+- Las notas usan el mismo formato y la misma pantalla que en las actividades (`[{ categoria, texto }]`); "Añade algo más" →
+  `POST /api/ia/notas` y se guardan con el PUT o el PATCH.
 
 ---
 
