@@ -23,7 +23,11 @@ export type ClaseAgenda = {
   id: string; titulo: string; diaSemana: number; horaInicio: string; horaFin: string;
   vigenteDesde: Date | null; vigenteHasta: Date | null;
   ubicacion: string | null; materia: MateriaAgenda;
+  /** v2.19: la clase tiene notas generales (ícono chico en la tarjeta). */
+  conNotas: boolean;
 };
+/** v2.19 · lo propio de una clase en un día: notas, otra aula o «No hay clase» (ese rato cuenta como libre). */
+export type SesionAgenda = { eventoFijoId: string; fecha: string; conNotas: boolean; ubicacion: string | null; sinClase: boolean };
 export type EventoAgenda = {
   id: string; titulo: string; inicio: Date; fin: Date | null;
   ubicacion: string | null; descripcion: string | null; materia: MateriaAgenda;
@@ -35,7 +39,13 @@ export type BloqueEstudioAgenda = {
 export type AgendaDia = {
   tareas: TareaAgenda[]; clases: ClaseAgenda[]; eventos: EventoAgenda[]; bloques: BloqueEstudioAgenda[];
   ventana?: VentanaAgenda;
+  sesiones?: SesionAgenda[];
 };
+
+/** La sesión de una clase en un día (AAAA-MM-DD), si tiene algo propio. */
+export function sesionDe(agenda: Pick<AgendaDia, 'sesiones'>, claseId: string, fecha: string): SesionAgenda | undefined {
+  return agenda.sesiones?.find((s) => s.eventoFijoId === claseId && s.fecha === fecha);
+}
 
 function registro(valor: unknown): Record<string, unknown> {
   if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) {
@@ -173,7 +183,17 @@ export function leerAgenda(valor: unknown): AgendaDia {
         horaInicio: hora(clase.horaInicio), horaFin: hora(clase.horaFin),
         vigenteDesde: fechaOpcional(clase.vigenteDesde), vigenteHasta: fechaOpcional(clase.vigenteHasta),
         ubicacion: textoOpcional(clase.ubicacion), materia: materia(clase.materia),
+        conNotas: Array.isArray(clase.notas) && clase.notas.length > 0,
       };
+    }),
+    // Tolerante: si falta o viene mal, sin sesiones (las tarjetas se ven como siempre).
+    sesiones: (Array.isArray(datos.sesiones) ? datos.sesiones : []).flatMap((valor): SesionAgenda[] => {
+      if (!valor || typeof valor !== 'object') return [];
+      const s = valor as Record<string, unknown>;
+      return typeof s.eventoFijoId === 'string' && typeof s.fecha === 'string' ? [{
+        eventoFijoId: s.eventoFijoId, fecha: s.fecha.slice(0, 10), conNotas: Array.isArray(s.notas) && s.notas.length > 0,
+        ubicacion: typeof s.ubicacion === 'string' && s.ubicacion.trim() ? s.ubicacion : null, sinClase: s.sinClase === true,
+      }] : [];
     }),
     eventos: lista(datos.eventos).map((valor) => {
       const evento = registro(valor);

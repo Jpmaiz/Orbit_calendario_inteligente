@@ -33,6 +33,12 @@ body {
 @keyframes orbit-pop { from { opacity: 0; transform: scale(.6); } }
 /* Sin conexión: el satélite «respira» lento, sin moverse de su órbita */
 @keyframes orbit-respira { 50% { opacity: .35; } }
+/* Detalles de una clase (v2.19): velo, anillo que se dibuja, arco de lo que pasó y satélite que aterriza */
+@keyframes orbit-velo { from { opacity: 0; } }
+@keyframes orbit-velo-sale { to { opacity: 0; } }
+@keyframes orbit-anillo-traza { from { stroke-dasharray: 0 100; } to { stroke-dasharray: 100 0; } }
+@keyframes orbit-arco { from { stroke-dashoffset: 100; } to { stroke-dashoffset: var(--arco, 100); } }
+@keyframes orbit-aterriza { from { transform: rotate(var(--desde)); } to { transform: rotate(var(--hasta)); } }
 @keyframes orbit-crece { from { opacity: 0; transform: scaleY(0); } }
 @keyframes orbit-barre-v { from { top: -12%; } to { top: 100%; } }
 @keyframes orbit-barre-h { from { left: -12%; } to { left: 100%; } }
@@ -53,6 +59,11 @@ dialog.orbit-hoja[open] { animation: orbit-hoja .42s cubic-bezier(.2, .9, .25, 1
 .orbit-aparece { animation: orbit-aparece .35s ease-out both; animation-delay: calc(var(--i, 0) * 60ms); }
 .orbit-pop { animation: orbit-pop .35s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(var(--i, 0) * 45ms); }
 .orbit-respira { animation: orbit-respira 2.8s ease-in-out infinite; }
+.orbit-clase::backdrop { background: rgba(20, 46, 39, .38); backdrop-filter: blur(4px); animation: orbit-velo .4s ease-out both; }
+.orbit-clase.cerrando::backdrop { animation: orbit-velo-sale .36s ease-in both; }
+.orbit-anillo-traza { animation: orbit-anillo-traza .9s cubic-bezier(.3, .7, .2, 1) .12s both; }
+.orbit-arco { stroke-dashoffset: var(--arco, 100); animation: orbit-arco 1.1s cubic-bezier(.16, 1, .3, 1) .3s both; }
+.orbit-aterriza { animation: orbit-aterriza 1.15s cubic-bezier(.16, 1, .3, 1) .2s both; }
 .orbit-bloque { transform-origin: 50% 0; animation: orbit-crece .45s cubic-bezier(.2, 1.3, .4, 1) both; animation-delay: calc(var(--i, 0) * 65ms + 120ms); }
 .orbit-papel { animation: orbit-cae .5s cubic-bezier(.2, 1.2, .4, 1) both; }
 .orbit-scan-v { position: absolute; left: 0; right: 0; height: 12%; background: linear-gradient(to bottom, transparent, rgba(35, 79, 69, .35), transparent); animation: orbit-barre-v 1.3s ease-in-out infinite; }
@@ -118,7 +129,7 @@ dialog.orbit-hoja[open] { animation: orbit-hoja .42s cubic-bezier(.2, .9, .25, 1
   .orbit-nav, .orbit-nav *, .orbit-nav-icono { animation: none !important; transition: none !important; }
   .orbit-dia-sube, .orbit-dia-aparece, .orbit-dia-tramo, .orbit-dia-halo, .orbit-dia-llena { animation: none; }
   .orbit-planeta, .orbit-anillo::after, .orbit-scan-v, .orbit-scan-h { animation: none; }
-  dialog.orbit-hoja[open], .orbit-aparece, .orbit-pop, .orbit-bloque, .orbit-papel, .orbit-respira { animation: none; }
+  dialog.orbit-hoja[open], .orbit-aparece, .orbit-pop, .orbit-bloque, .orbit-papel, .orbit-respira, .orbit-anillo-traza, .orbit-arco, .orbit-aterriza, .orbit-clase::backdrop { animation: none; }
   .orbit-traza { animation: none; stroke-dashoffset: 0; }
 }
 

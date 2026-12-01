@@ -1,4 +1,4 @@
-import { horarioDelDia, type AgendaDia } from './agendaDia';
+import { horarioDelDia, sesionDe, type AgendaDia } from './agendaDia';
 import { diaEnBolivia, sumarDias, yaPaso } from './organizarTareasDia';
 import { tramosDelDia } from './orbitaDia';
 import { duracion, hhmm, minutoBolivia } from '../plan/grillaPlan';
@@ -12,6 +12,8 @@ export type ItemLinea = {
   etiqueta: string; datos: { k: string; v: string }[]; estado: EstadoItem;
   /** Estudio: la tarea del plan. Tarea: la propia tarea (para planificar). */
   tarea: { id: string; titulo: string; horaDefinida: boolean } | null;
+  /** v2.19 · solo clases: abrir sus detalles; «Sin clase» cuenta como libre. */
+  clase?: { id: string; horaInicio: string; horaFin: string; ubicacion: string | null; sinClase: boolean; conNotas: boolean };
 };
 export type FilaLinea =
   | { tipo: 'item'; item: ItemLinea }
@@ -44,10 +46,13 @@ export function construirLinea(agenda: AgendaDia, ahora: Date, verPasadas: boole
   const items: ItemLinea[] = [
     ...horario.clases.map((c): ItemLinea => {
       const ini = aMinutos(c.horaInicio), fin = aMinutos(c.horaFin);
+      const sesion = sesionDe(agenda, c.id, hoy);
+      const ubicacion = sesion?.ubicacion ?? c.ubicacion, sinClase = !!sesion?.sinClase;
       return {
         clave: 'c' + c.id, tipo: 'clase', ini, fin, titulo: c.titulo, color: c.materia?.color ?? COLOR.clase,
-        etiqueta: 'Clase' + (c.ubicacion ? ' · ' + c.ubicacion : ''), estado: estadoDe(ini, fin), tarea: null,
+        etiqueta: sinClase ? 'Sin clase · tiempo libre' : 'Clase' + (ubicacion ? ' · ' + ubicacion : ''), estado: estadoDe(ini, fin), tarea: null,
         datos: [...cuando(ini, fin), { k: 'Dura', v: duracion(fin - ini) }], // el aula ya va en la etiqueta
+        clase: { id: c.id, horaInicio: c.horaInicio, horaFin: c.horaFin, ubicacion, sinClase, conNotas: c.conNotas || !!sesion?.conNotas },
       };
     }),
     ...horario.eventos.map((e): ItemLinea => {
@@ -84,24 +89,26 @@ export function construirLinea(agenda: AgendaDia, ahora: Date, verPasadas: boole
       }),
   ].sort((a, b) => a.ini - b.ini || (a.fin ?? a.ini) - (b.fin ?? b.ini));
 
-  const pasadas = items.filter((i) => i.estado === 'pasado');
+  // «Sin clase» no cuenta como terminada ni como algo que queda, y su rato es libre (no corta los huecos).
+  const pasadas = items.filter((i) => i.estado === 'pasado' && !i.clase?.sinClase);
   const visibles = verPasadas ? items : items.filter((i) => i.estado !== 'pasado');
   const filas: FilaLinea[] = [];
   let previoFin: number | null = null;
   for (const item of visibles) {
     // Hueco libre de 30 min o más antes de algo que todavía no empieza; si estás en él, "Libre ahora".
     const desde = previoFin ?? m;
-    if (item.tipo !== 'tarea' && item.ini > m && item.ini - Math.max(desde, m) >= 30) {
+    if (item.tipo !== 'tarea' && !item.clase?.sinClase && item.ini > m && item.ini - Math.max(desde, m) >= 30) {
       const ahoraDentro = desde <= m;
       filas.push({ tipo: 'hueco', clave: 'h' + item.clave, minutos: item.ini - Math.max(desde, m), ahora: ahoraDentro });
     }
     filas.push({ tipo: 'item', item });
+    if (item.clase?.sinClase) continue;
     previoFin = Math.max(previoFin ?? 0, item.fin ?? item.ini);
   }
   const primeroManana = tramosDelDia(agenda, sumarDias(hoy, 1)).tramos[0] ?? null;
   return {
     filas, pasadas, vacio: items.length === 0,
-    restantes: items.filter((i) => i.estado !== 'pasado').length,
+    restantes: items.filter((i) => i.estado !== 'pasado' && !i.clase?.sinClase).length,
     manana: primeroManana ? { hora: hhmm(primeroManana.ini), titulo: primeroManana.titulo } : null,
   };
 }

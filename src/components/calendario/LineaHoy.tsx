@@ -5,7 +5,9 @@ import PanelPlanEstudio from '../plan/PanelPlanEstudio';
 import type { AgendaDia } from './agendaDia';
 import { construirLinea, type ItemLinea } from './construirLineaHoy';
 import { useAhora } from './useAhora';
+import { diaEnBolivia } from './organizarTareasDia';
 import { duracion, hhmm, minutoBolivia } from '../plan/grillaPlan';
+import { abrirClase } from '../clases/contratoClase';
 
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B]';
 const retraso = (i: number) => ({ '--t': Math.min(80 + i * 55, 520) + 'ms' }) as CSSProperties;
@@ -37,12 +39,15 @@ export default function LineaHoy({ agenda }: { agenda: AgendaDia }) {
   const [verPasadas, establecerVerPasadas] = useState(false);
   const [plan, establecerPlan] = useState<{ id: string; titulo: string; horaDefinida: boolean } | null>(null);
   const linea = construirLinea(agenda, ahora, verPasadas);
+  const diaHoy = diaEnBolivia(ahora);
   const m = minutoBolivia(ahora);
   const resumen = linea.restantes === 0 ? 'nada más' : linea.restantes === 1 ? 'queda 1' : 'quedan ' + linea.restantes;
 
   function fila(item: ItemLinea, i: number) {
-    const { color } = item;
-    const pasado = item.estado === 'pasado', actual = item.estado === 'actual';
+    const sinClase = !!item.clase?.sinClase;
+    // «Sin clase»: ámbar suave, nunca «ahora»; su rato ya cuenta como libre.
+    const color = sinClase ? '#C9973C' : item.color;
+    const pasado = item.estado === 'pasado' && !sinClase, actual = item.estado === 'actual' && !sinClase;
     const esAbierto = abierto === item.clave;
     const relleno = actual && item.fin !== null ? Math.round(((m - item.ini) / (item.fin - item.ini)) * 100) : 0;
     const accion = item.tarea && !pasado
@@ -66,11 +71,20 @@ export default function LineaHoy({ agenda }: { agenda: AgendaDia }) {
       </div>
       <div className="min-w-0 flex-1 pb-3.5">
         <div className="-mx-2 -mt-1 rounded-2xl transition-colors duration-200" style={{ background: esAbierto ? tinte(color, 11) : actual ? tinte(color, 8) : undefined }}>
-          <button type="button" aria-expanded={esAbierto} aria-controls={id + item.clave}
-            onClick={() => establecerAbierto(esAbierto ? null : item.clave)}
-            className={'flex min-h-11 w-full flex-col gap-0.5 rounded-2xl px-2 pb-2 pt-1.5 text-left transition-colors hover:bg-[#263D34]/[.04] ' + foco}>
-            <span className="text-xs font-semibold uppercase tracking-[0.08em]" style={{ color: pasado ? '#9AA59D' : fuerte(color) }}>{item.etiqueta}</span>
-            <span className="text-base font-semibold leading-snug" style={{ color: pasado ? '#8A958D' : '#263D34' }}>{item.titulo}</span>
+          <button type="button" aria-expanded={item.clase ? undefined : esAbierto} aria-controls={item.clase ? undefined : id + item.clave}
+            aria-haspopup={item.clase ? 'dialog' : undefined}
+            onClick={(e) => {
+              // v2.19: una clase abre su hoja de detalles (la tarjeta se estira hasta la hoja); lo demás se despliega aquí.
+              if (item.clase) abrirClase({ claseId: item.clase.id, fecha: diaHoy, desde: e.currentTarget, color: item.color, titulo: item.titulo,
+                horaInicio: item.clase.horaInicio, horaFin: item.clase.horaFin, ubicacion: item.clase.ubicacion });
+              else establecerAbierto(esAbierto ? null : item.clave);
+            }}
+            className={'flex min-h-11 w-full flex-col gap-0.5 rounded-2xl px-2 pb-2 pt-1.5 text-left transition-colors hover:bg-[#263D34]/[.04] active:scale-[.99] ' + foco}>
+            <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em]" style={{ color: pasado ? '#9AA59D' : fuerte(color) }}>
+              {item.etiqueta}
+              {item.clase?.conNotas && <svg aria-label="Tiene notas" viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3.5h9l3.5 3.5v13.5H6z" /><path d="M9 11h6M9 15h4" /></svg>}
+            </span>
+            <span className={'text-base font-semibold leading-snug ' + (sinClase ? 'line-through decoration-[#C9973C]/60' : '')} style={{ color: pasado || sinClase ? '#8A958D' : '#263D34' }}>{item.titulo}</span>
             {actual && item.fin !== null && <span className="mt-1 inline-flex items-center gap-2 text-[13.5px] font-semibold" style={{ color: fuerte(color) }}>
               <Latido color={color} />quedan {duracion(item.fin - m)}
             </span>}

@@ -1,4 +1,5 @@
 import { inicioDiaBolivia, sumarDias, type BloqueSemana } from './agendaSemana';
+import type { SesionAgenda } from './agendaDia';
 
 /**
  * Grilla del día que se ajusta: cada grupo de actividades va a escala (56 px por hora, desde 30 min antes)
@@ -10,6 +11,8 @@ const PLIEGUE = 120;
 export type ItemDia = {
   clave: string; tipo: 'clase' | 'evento' | 'estudio' | 'examen'; ini: number; fin: number | null;
   titulo: string; detalle: string | null; color: string; tareaId: string | null;
+  /** v2.19 · solo clases: para abrir sus detalles y pintar «Sin clase», el ícono de nota y el aula del día. */
+  clase?: { id: string; horaInicio: string; horaFin: string; ubicacion: string | null; sinClase: boolean; conNotas: boolean };
 };
 export type ItemUbicado = ItemDia & { finVisual: number; carril: number; carriles: number };
 export type Segmento =
@@ -24,14 +27,22 @@ function aMinutos(hora: string) {
 }
 
 /** Clases, eventos y estudio del día en minutos; las tareas van aparte (arriba, como entregas). */
-export function itemsDelDia(bloques: BloqueSemana[], fecha: string): ItemDia[] {
+export function itemsDelDia(bloques: BloqueSemana[], fecha: string, sesiones: SesionAgenda[] = []): ItemDia[] {
   const cero = inicioDiaBolivia(fecha).getTime(), fin = inicioDiaBolivia(sumarDias(fecha, 1)).getTime();
   const enDia = (d: Date) => Math.round((Math.max(cero, Math.min(fin, d.getTime())) - cero) / 60000);
   return bloques.flatMap((b): ItemDia[] => {
-    if (b.tipo === 'clase') return [{
-      clave: b.id, tipo: 'clase', ini: aMinutos(b.datos.horaInicio), fin: aMinutos(b.datos.horaFin), titulo: b.datos.titulo,
-      detalle: b.datos.ubicacion, color: b.datos.materia?.color ?? COLOR.clase, tareaId: null,
-    }];
+    if (b.tipo === 'clase') {
+      const sesion = sesiones.find((s) => s.eventoFijoId === b.datos.id && s.fecha === fecha);
+      const ubicacion = sesion?.ubicacion ?? b.datos.ubicacion;
+      return [{
+        clave: b.id, tipo: 'clase', ini: aMinutos(b.datos.horaInicio), fin: aMinutos(b.datos.horaFin), titulo: b.datos.titulo,
+        detalle: sesion?.sinClase ? 'Sin clase' : ubicacion, color: b.datos.materia?.color ?? COLOR.clase, tareaId: null,
+        clase: {
+          id: b.datos.id, horaInicio: b.datos.horaInicio, horaFin: b.datos.horaFin, ubicacion,
+          sinClase: !!sesion?.sinClase, conNotas: b.datos.conNotas || !!sesion?.conNotas,
+        },
+      }];
+    }
     if (b.tipo === 'evento') return [{
       clave: b.id, tipo: 'evento', ini: enDia(b.datos.inicio), fin: b.datos.fin ? enDia(b.datos.fin) : null, titulo: b.datos.titulo,
       detalle: b.datos.ubicacion, color: b.datos.materia?.color ?? COLOR.evento, tareaId: null,
@@ -87,7 +98,8 @@ export function segmentarDia(items: ItemDia[]): Segmento[] {
 
 /** Minutos libres entre las 08:00 y las 22:00 (lo ocupado se une para no contar dos veces lo simultáneo). */
 export function minutosLibres(items: ItemDia[], desde = 8 * 60, hasta = 22 * 60): number {
-  const tramos = items.map((it) => [Math.max(desde, it.ini), Math.min(hasta, it.fin ?? it.ini)] as const)
+  // «No hay clase» (v2.19): ese rato cuenta como libre.
+  const tramos = items.filter((it) => !it.clase?.sinClase).map((it) => [Math.max(desde, it.ini), Math.min(hasta, it.fin ?? it.ini)] as const)
     .filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);
   let ocupado = 0, cursor = desde;
   for (const [a, b] of tramos) {

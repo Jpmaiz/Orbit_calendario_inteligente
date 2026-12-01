@@ -14,6 +14,7 @@ import { itemsDelDia, minutosLibres, PXM, segmentarDia, type ItemDia, type ItemU
 import { colorFuerte, cuantoFalta, tipoHito } from './hitosCalendario';
 import { Flecha, IconoActividad, IconoHito } from './IconosCalendario';
 import { duracion, hhmm, minutoBolivia } from '../plan/grillaPlan';
+import { abrirClase } from '../clases/contratoClase';
 
 const zona = 'America/La_Paz';
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B]';
@@ -48,7 +49,7 @@ function cuandoTarea(tarea: TareaAgenda, paso: boolean) {
   return (tipoHito(tarea.tipo) === 'examen' ? 'a las ' : 'hasta las ') + formatoHoraBolivia.format(tarea.fechaLimite);
 }
 
-export default function AgendaSemanaVista({ fechaActual, diaInicial = null }: { fechaActual: string; diaInicial?: string | null }) {
+export default function AgendaSemanaVista({ fechaActual, diaInicial = null, tareaInicial = null }: { fechaActual: string; diaInicial?: string | null; tareaInicial?: string | null }) {
   const ahora = useAhora();
   const hoy = diaEnBolivia(ahora);
   const [seleccion, establecerSeleccion] = useState(() => {
@@ -60,8 +61,14 @@ export default function AgendaSemanaVista({ fechaActual, diaInicial = null }: { 
   const carga = useAgendaRango(seleccion.lunes, sumarDias(domingo, 3));
   const [tareaAbierta, establecerTareaAbierta] = useState<TareaAgenda | null>(null);
   const [plan, establecerPlan] = useState<Plan | null>(null);
+  // Desde «Lo que viene» de una clase: /semana?dia=…&tarea=… abre esa actividad cuando llega la agenda.
+  const [tareaPorAbrir, establecerTareaPorAbrir] = useState(tareaInicial);
 
   const agenda = carga.agenda;
+  if (tareaPorAbrir && agenda) {
+    establecerTareaPorAbrir(null);
+    establecerTareaAbierta(agenda.tareas.find((t) => t.id === tareaPorAbrir) ?? null);
+  }
   const dia = agenda ? organizarSemana(agenda, seleccion.lunes).find(({ fecha }) => fecha === seleccion.dia) : undefined;
   const esHoy = seleccion.dia === hoy, pasoDia = seleccion.dia < hoy;
   const minuto = minutoBolivia(ahora);
@@ -69,7 +76,7 @@ export default function AgendaSemanaVista({ fechaActual, diaInicial = null }: { 
   // v2.12: un examen con hora y duración va como bloque en la grilla (desde su hora de inicio); el resto, arriba.
   const examenesEnGrilla = todasDelDia.filter((t) => tipoHito(t.tipo) === 'examen' && t.horaDefinida && t.duracionMin);
   const tareasDia = todasDelDia.filter((t) => !examenesEnGrilla.includes(t));
-  const items = dia ? [...itemsDelDia(dia.bloques, dia.fecha), ...examenesEnGrilla.map((t): ItemDia => {
+  const items = dia ? [...itemsDelDia(dia.bloques, dia.fecha, agenda?.sesiones), ...examenesEnGrilla.map((t): ItemDia => {
     const ini = minutoBolivia(t.fechaLimite);
     return { clave: 'examen-' + t.id, tipo: 'examen', ini, fin: Math.min(1440, ini + t.duracionMin!), titulo: t.titulo,
       detalle: t.materia?.nombre ?? null, color: t.materia?.color ?? '#C5A355', tareaId: t.id };
@@ -166,7 +173,7 @@ export default function AgendaSemanaVista({ fechaActual, diaInicial = null }: { 
                 left: `calc(50px + (100% - 50px) * ${it.carril / it.carriles})`,
                 width: `calc((100% - 50px) / ${it.carriles} - 4px)`,
               } as CSSProperties}>
-                <BloqueDia item={it} estado={estadoDe(it)} minuto={minuto} alAbrirPlan={establecerPlan}
+                <BloqueDia item={it} fecha={seleccion.dia} estado={estadoDe(it)} minuto={minuto} alAbrirPlan={establecerPlan}
                   alAbrirTarea={(id) => { const tarea = examenesEnGrilla.find((t) => t.id === id); if (tarea) establecerTareaAbierta(tarea); }} />
               </li>)}
             </ol>
@@ -229,11 +236,13 @@ function FranjaLibre({ desde, hasta, ahora, futuro, objetivo, alPlanificar }: {
 }
 
 /** Bloque del día: fondo suave del color de la materia, su ícono, el título y «09:00 – 10:30 · aula». */
-function BloqueDia({ item, estado, minuto, alAbrirPlan, alAbrirTarea }: {
-  item: ItemUbicado; estado: 'pasado' | 'actual' | 'futuro'; minuto: number; alAbrirPlan: (plan: Plan) => void; alAbrirTarea: (id: string) => void;
+function BloqueDia({ item, fecha, estado, minuto, alAbrirPlan, alAbrirTarea }: {
+  item: ItemUbicado; fecha: string; estado: 'pasado' | 'actual' | 'futuro'; minuto: number; alAbrirPlan: (plan: Plan) => void; alAbrirTarea: (id: string) => void;
 }) {
   const compacto = (item.finVisual - item.ini) * PXM - 4 < 64;
-  const paso = estado === 'pasado', actual = estado === 'actual';
+  const sinClase = !!item.clase?.sinClase;
+  // «No hay clase» se ve apagada como lo que ya pasó, y nunca como «ahora».
+  const paso = estado === 'pasado' || sinClase, actual = estado === 'actual' && !sinClase;
   const meta = hhmm(item.ini) + (item.fin !== null && item.fin > item.ini ? ' – ' + hhmm(item.fin) : '') + (item.detalle ? ' · ' + item.detalle : '');
   const estilo = {
     background: paso ? '#EEF0EC' : `color-mix(in srgb, ${item.color} 20%, white)`,
@@ -247,8 +256,11 @@ function BloqueDia({ item, estado, minuto, alAbrirPlan, alAbrirTarea }: {
       <IconoActividad tipo={item.tipo} />
     </span>
     <span className={'flex min-w-0 ' + (compacto ? 'items-baseline gap-2' : 'flex-col gap-0.5')}>
-      <span className="truncate text-sm font-semibold leading-tight text-[#263D34]">{item.titulo}</span>
-      <span className="truncate text-[12.5px] tabular-nums leading-snug text-[#4C5A51]">{meta}</span>
+      <span className={'flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-tight ' + (sinClase ? 'text-[#7A847D]' : 'text-[#263D34]')}>
+        <span className={'truncate ' + (sinClase ? 'line-through decoration-[#C9973C]/70' : '')}>{item.titulo}</span>
+        {item.clase?.conNotas && <svg aria-label="Tiene notas" viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 opacity-70" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3.5h9l3.5 3.5v13.5H6z" /><path d="M9 11h6M9 15h4" /></svg>}
+      </span>
+      <span className={'truncate text-[12.5px] tabular-nums leading-snug ' + (sinClase ? 'font-semibold text-[#916820]' : 'text-[#4C5A51]')}>{meta}</span>
       {actual && item.fin !== null && !compacto && <span className="mt-0.5 self-start rounded-full bg-white px-2 py-0.5 text-[11px] font-bold" style={{ color: colorFuerte(item.color) }}>
         Ahora · quedan {duracion(item.fin - minuto)}
       </span>}
@@ -264,6 +276,15 @@ function BloqueDia({ item, estado, minuto, alAbrirPlan, alAbrirTarea }: {
     const tareaId = item.tareaId;
     return <button type="button" onClick={() => alAbrirPlan({ id: tareaId, titulo: item.titulo, horaDefinida: true })} aria-label={etiqueta + '. Editar el plan'}
       className={clases + ' transition-transform hover:-translate-y-px ' + foco} style={estilo}>{contenido}</button>;
+  }
+  if (item.tipo === 'clase' && item.clase) {
+    const clase = item.clase;
+    // v2.19: la tarjeta se «estira» hasta la hoja de detalles (DetalleClase).
+    return <button type="button" aria-label={etiqueta + '. Ver detalles'} aria-haspopup="dialog"
+      onClick={(e) => abrirClase({ claseId: clase.id, fecha, desde: e.currentTarget, color: item.color, titulo: item.titulo,
+        horaInicio: clase.horaInicio, horaFin: clase.horaFin, ubicacion: clase.ubicacion })}
+      className={clases + ' transition-transform hover:-translate-y-px active:scale-[.98] ' + foco}
+      style={sinClase ? { ...estilo, boxShadow: 'inset 0 0 0 1.5px #E9CF9E', background: '#F6F4EE' } : estilo}>{contenido}</button>;
   }
   return <article aria-label={etiqueta} className={clases} style={estilo}>{contenido}</article>;
 }
