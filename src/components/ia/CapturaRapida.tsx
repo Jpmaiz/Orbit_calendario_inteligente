@@ -16,6 +16,7 @@ import { avisarAgendaActualizada } from '../calendario/actualizacionAgenda';
 import { leerDocumento, prepararArchivo, type DocumentoLeido } from './capturaArchivo';
 import { useDictado } from './useDictado';
 import NecesitasInternet from '../pwa/NecesitasInternet';
+import { abrirImportar, esArchivoCalendario } from '../importar/contratoImportar';
 import { useEnLinea } from '../pwa/useEnLinea';
 import { mensajeError } from '../pwa/errorRed';
 
@@ -444,8 +445,15 @@ export default function CapturaRapida({ tituloId, ocupado: bloqueado = false, on
 
             <div className="flex items-center gap-2 border-t border-[#E4E8DF] pt-3">
               <label className={herramienta + (enLinea ? ' cursor-pointer' : ' pointer-events-none opacity-50')} title="Horario, afiche o captura de chat">
-                <input ref={entradaArchivo} type="file" disabled={!enLinea} accept="image/*,application/pdf" className="sr-only"
-                  onChange={(e) => { const f = e.target.files?.[0]; if (f) void extraerArchivo(f); }} />
+                <input ref={entradaArchivo} type="file" disabled={!enLinea} accept="image/*,application/pdf,.ics,.zip,text/calendar" className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f) return;
+                    // Un calendario (.ics o el .zip de Google) no se lee con la IA: va a «Traer de otro calendario»
+                    if (esArchivoCalendario(f)) { onCerrar(); abrirImportar(f); return; }
+                    void extraerArchivo(f);
+                  }} />
                 <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
                 Foto o PDF
               </label>

@@ -19,6 +19,7 @@ import MiRitmo from '../perfil/MiRitmo';
 import LoQueSabe from '../perfil/LoQueSabe';
 import CargaFallida from '../pwa/CargaFallida';
 import InstalarOrbit from '../pwa/InstalarOrbit';
+import TuCalendario from '../perfil/TuCalendario';
 import Avisos from '../perfil/Avisos';
 
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-2';
@@ -147,8 +148,10 @@ export default function PerfilVista({ nombre, apodo = null, correo, fotoUrl = nu
           </ul>}
         </section>
 
-        <Avisos style={paso(6)} />
-        <InstalarOrbit style={paso(7)} />
+        <h2 className="orbit-aparece col-span-2 mt-3 px-1 text-[12.5px] font-semibold uppercase tracking-[0.12em] text-[#8A958D]" style={paso(6)}>Ajustes</h2>
+        <TuCalendario style={paso(6)} />
+        <Avisos style={paso(7)} />
+        <InstalarOrbit style={paso(8)} />
       </div>
 
       <form action={cerrarSesionAction} className="flex justify-center pb-6 pt-1">
