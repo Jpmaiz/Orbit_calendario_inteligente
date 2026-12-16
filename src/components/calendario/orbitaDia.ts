@@ -1,4 +1,4 @@
-import { horarioDelDia, type AgendaDia } from './agendaDia';
+import { horarioDelDia, sesionDe, type AgendaDia } from './agendaDia';
 import { diaEnBolivia, sumarDias } from './organizarTareasDia';
 import { duracion, hhmm, minutoBolivia } from '../plan/grillaPlan';
 
@@ -52,7 +52,8 @@ export function tramosDelDia(agenda: AgendaDia, dia: string): { tramos: Tramo[];
   const cero = new Date(dia + 'T00:00:00-04:00').getTime();
   const enDia = (fecha: Date) => Math.max(0, Math.min(1440, Math.round((fecha.getTime() - cero) / 60000)));
   const tramos: Tramo[] = [
-    ...horario.clases.map((c): Tramo => ({
+    // «No hay clase» (v2.19): ese rato es libre, no sale en la órbita.
+    ...horario.clases.filter((c) => !sesionDe(agenda, c.id, dia)?.sinClase).map((c): Tramo => ({
       clave: 'c' + c.id, tipo: 'clase', ini: aMinutos(c.horaInicio), fin: aMinutos(c.horaFin),
       titulo: c.titulo, color: c.materia?.color ?? COLOR.clase,
     })),

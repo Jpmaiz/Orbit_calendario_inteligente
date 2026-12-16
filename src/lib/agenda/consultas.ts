@@ -17,7 +17,7 @@ const MAX_DIAS = 62;
 
 /**
  * Agenda del rango (fechas AAAA-MM-DD en la zona del usuario, ambos días incluidos): clases vigentes, eventos,
- * tareas que vencen en el rango (con estimado y plan) y bloques de estudio. Ver GET /api/agenda.
+ * tareas que vencen en el rango (con estimado y plan), bloques de estudio y sesiones de clase (D28). Ver GET /api/agenda.
  */
 export async function cargarAgenda(usuarioId: string, desdeTxt: string | null, hastaTxt: string | null) {
   const [zonaHoraria, ritmo] = await Promise.all([zonaDeUsuario(usuarioId), ritmoDeUsuario(usuarioId)]);
@@ -36,7 +36,7 @@ export async function cargarAgenda(usuarioId: string, desdeTxt: string | null, h
 
   await cerrarVencidas(usuarioId); // lo que ya pasó se da por hecho (Fase 3)
   const materia = { select: { id: true, nombre: true, color: true } };
-  const [clases, eventos, tareas, bloques, planes] = await Promise.all([
+  const [clases, eventos, tareas, bloques, planes, sesiones] = await Promise.all([
     prisma.eventoFijo.findMany({
       where: {
         usuarioId: usuarioId,
@@ -80,10 +80,17 @@ export async function cargarAgenda(usuarioId: string, desdeTxt: string | null, h
       },
     }),
     cargarResumenPlanes(usuarioId),
+    // Detalles de cada clase en un día (D28): notas de ese día, otra aula o "no hay clase"
+    prisma.sesionClase.findMany({
+      where: { usuarioId, fecha: { gte: new Date(`${desdeTxt}T00:00:00Z`), lte: new Date(`${hastaTxt}T00:00:00Z`) } },
+      select: { eventoFijoId: true, fecha: true, notas: true, ubicacion: true, sinClase: true },
+    }),
   ]);
 
   return { ok: true as const, datos: {
     desde, hasta, zonaHoraria: zona, clases, eventos,
+    // Una fila por clase y día con algo propio: { eventoFijoId, fecha: 'AAAA-MM-DD', notas, ubicacion, sinClase } (D28)
+    sesiones: sesiones.map((x) => ({ ...x, fecha: x.fecha.toISOString().slice(0, 10) })),
     // Sin la estimación interna; con estimado { horas, carga, razones } (D21)
     // plan: resumen de TODOS sus bloques (también fuera del rango pedido)
     tareas: tareas.map((t) => ({ ...tareaPublica(t), plan: planes.get(t.id) ?? null })),

@@ -139,3 +139,86 @@ cosas que llevar, bibliografía, duración, otros detalles) llega como lista `no
 **Por qué:** el usuario pidió entender el número cuando le interesa, sin ensuciar la tarjeta; las notas en grupos se leen y se
 quitan una por una. La IA percibe (reparte), el sistema valida (categorías fijas, sin repetidas) y el usuario confirma.
 
+### D23. Energía por momento del día, sin texto libre (23/11)
+**Qué:** "Mi ritmo" guarda la energía del usuario en cuatro momentos (mañana, mediodía, tarde, noche: alta, normal o baja), que
+se marca con dos preguntas de botones y un toque por momento. El planificador pone cada tipo de estudio en su momento: el profundo
+(nivel cognitivo 3–4 o proyecto) donde hay energía alta y nunca donde es baja salvo que no quede otro hueco; el repaso al final del
+día. Aprende de lo que el usuario mueve: otra hora del mismo día vota (+1 / −1), otro día no vota, agregar +1, borrar sin reemplazo
+−0,5; si el usuario no eligió ningún momento alto, ~3 movimientos y 2 de ventaja lo marcan como "aprendido"; si eligió otro, con ~5
+se le pregunta una vez (60 días sin repetir). "¿Cómo estás hoy?" (opcional) propone aliviar el día (cansado) o adelantar un bloque
+(con energía); nada se mueve sin confirmar y ese día no cuenta para aprender. Tres "cansado" el mismo día de la semana en 8 semanas
+sugieren poner menos estudio ese día (la mitad del tope).
+**Se retira** "Cuéntale a Orbit tu semana" (`POST /api/perfil/ritmo/interpretar`): los compromisos van al horario como clase fija.
+**Por qué:** el texto libre deja entrar respuestas vagas o exageradas, obliga a la IA a interpretarlas y hace que dos respuestas
+iguales no signifiquen lo mismo; con opciones, cada respuesta cuesta un toque y vale lo mismo para todos. El efecto de sincronía
+existe pero no en todos (29 de 64 estudios en adultos de 18 a 45 años; Chauhan et al., 2025): por eso es una preferencia que se
+aprende, no una regla. Dormir entre sesiones mejora la retención (Mazza et al., 2016): por eso el repaso va al final del día.
+**Código:** `src/lib/usuarios/ritmo.ts`, `src/lib/aprendizaje/energia.ts`, `src/lib/plan/planificador.ts`, `src/lib/plan/animo.ts`;
+pruebas en `scripts/probar-energia.ts`.
+
+### D24. PWA con Serwist (24/11)
+**Qué:** Orbit se instala como app (manifiesto en `src/app/manifest.ts`, íconos en `public/icons/`) y funciona sin conexión con un
+service worker de Serwist para Turbopack (`src/app/sw.ts`, servido en `/serwist/sw.js`). Estrategia: primero la red; sin conexión, lo
+último guardado de páginas y GET de `/api`; si nunca se abrió, `/~offline`. Nunca se guardan Supabase ni la IA, y los cambios
+necesitan internet. Al llegar a `/login` o `/registro` se borran las cachés con datos del usuario. El middleware deja pasar el service
+worker, el manifiesto, los íconos y `/~offline`. `sw.ts` queda fuera del tsconfig principal (usa los tipos de webworker).
+**Por qué:** los estudiantes usan Orbit desde el celular y con conexión irregular; ver el día sin internet y abrir Orbit como una app
+reduce fricción. Primero la red para no mostrar datos viejos cuando hay conexión.
+**Despliegue:** `vercel.json` fija la región `gru1` (São Paulo, junto a la base); el build corre `prisma generate`.
+**Siguiente:** notificaciones push (VAPID + `web-push` + Vercel Cron), que requieren el despliegue con HTTPS.
+
+### D25. Avisos push: pocos y útiles (24/11)
+**Qué:** dos avisos, cada uno con su interruptor: antes de cada bloque de estudio guardado (entre 2 y 20 min antes) y a las 20:00, solo
+si algo vence mañana (si no vence nada, silencio). Se envían con web-push y claves VAPID a cada dispositivo donde el usuario los activó
+(`suscripciones_push`, con RLS para que la API pública de Supabase no la lea). Cada aviso queda en `recordatorios` con una clave única
+("bloque:<id>", "manana:<fecha>"): nunca llega dos veces. Las suscripciones vencidas (404/410) se borran solas.
+**Cuándo corre:** Supabase Cron (pg_cron + pg_net) llama a `POST /api/avisos/enviar` cada 5 min con un secreto. Vercel Hobby solo permite
+cron una vez al día, que no alcanza para avisar antes de un bloque. Además, la llamada frecuente mantiene activa la base (no se pausa).
+**Por qué:** los avisos son lo que hace volver a una app del celular, pero muchos cansan y se apagan. El permiso se pide solo cuando el
+usuario toca el interruptor. Nada de texto libre: interruptores.
+**Código:** `src/lib/avisos/`, `src/app/api/avisos/`, `src/lib/pwa/avisos.ts` y el service worker (`src/app/sw.ts`); pruebas en
+`scripts/probar-avisos.ts`.
+
+### D26. Exportar a Google Calendar, iPhone y Outlook con un enlace .ics (01/12)
+**Qué:** cada usuario puede crear un enlace privado (`/api/calendario/<token>.ics`, token aleatorio de 32 letras) al que se suscribe
+una vez desde Google Calendar, el iPhone u Outlook. Incluye clases (semanales, en hora local, hasta fin de semestre), exámenes,
+entregas, eventos y bloques de estudio, cada grupo con su interruptor. "Cambiar enlace" anula el anterior. También hay descarga suelta.
+**Por qué así:** el `.ics` funciona con todos los calendarios sin pedir permisos de Google (la API de Google exige verificación de la
+app para permisos sensibles). La suscripción se actualiza sola; Google decide cada cuánto (hasta un día).
+**Reglas:** sin alarmas (Orbit ya avisa, D25); un UID estable por cosa (`tarea-<id>@orbit-calendario`) para que el calendario
+actualice en vez de duplicar; lo que vino de otro calendario (origen `ics`/`google`) no se exporta, y al importar se descartará todo UID
+con `@orbit-calendario` (evita el bucle Google ↔ Orbit). Exámenes sin duración: 1 h; sin hora definida: todo el día.
+**Código:** `src/lib/calendario/` (ics.ts sin dependencias, exportar.ts puro, cargar.ts con la base) y `src/app/api/calendario/`;
+pruebas en `scripts/probar-calendario.ts`, validadas además con un lector .ics independiente (ical.js).
+
+### D27. Importar calendarios .ics sin duplicar nada (01/12)
+**Qué:** el usuario trae a Orbit un `.ics`, el `.zip` de Google o un enlace (Moodle, Google, iCloud). Se lee con `ical.js` (zonas de
+Google, Outlook y Moodle; repeticiones con excepciones) y el SISTEMA decide con reglas: semanal → clase fija (las copiadas a mano 3+
+semanas se juntan); "examen/parcial/entrega/vence/due" → actividad; lo demás → evento. Se descarta lo pasado, lo que está a más de 4
+meses, lo cancelado, lo diario, los "se abre" de Moodle y todo UID `@orbit-calendario` (lo que Orbit exportó, D26).
+**IA solo para lo dudoso:** una llamada con títulos y categorías (sin descripciones ni lugares) para saber si algo es de la universidad,
+si un evento sin pistas se rinde o se asiste, y a qué materia del usuario corresponde una abreviatura. Se valida todo lo que devuelve; si
+falla, se sigue con reglas. Antes de la IA, el sistema ya reconoce abreviaturas ("Ing Datos", "IO II") y una clase a la misma hora que otra.
+**Sin duplicados (lo decide el sistema):** UID guardado en tareas, eventos y clases (`uid_externo`) → reimportar reconoce "ya está",
+"cambió" o "lo borraste"; misma clase, tarea o evento creado de otra forma → "ya está" (y se le pone el UID para la próxima); parecido →
+"¿es la misma?"; misma materia y día con otra hora → "¿actualizo tu horario?"; repetido dentro del archivo → se omite. Materias por
+código, alias, nombre o categoría de Moodle: nunca se crea dos veces la misma, y lo que el usuario corrige se aprende como alias.
+**Confirmar y deshacer:** el front manda solo decisiones (qué incluir, materia, tipo, "es la misma"); fechas y UIDs salen de lo guardado al
+leer. Transacción idempotente. "Deshacer" (7 días) borra lo creado y devuelve lo cambiado.
+**Por qué:** importar es donde una app de calendario se llena de basura duplicada; aquí cada caso tiene una regla que se puede probar y
+defender, y el usuario confirma antes de que entre nada.
+**Código:** `src/lib/importar/` y `src/app/api/importar/`; pruebas en `scripts/probar-importar.ts` con .ics reales de Google, Moodle y
+Outlook (`scripts/datos-importar/`).
+
+### D28. Detalles de una clase: notas, "no hay clase" y ubicación (01/12)
+**Qué:** tocar una clase abre sus detalles en dos niveles. **Todas las clases** (EventoFijo.notas y ubicacion): docente, temas del
+curso, qué llevar siempre. **Solo ese día** (tabla `sesiones_clase`, una fila por clase y fecha, solo si tiene algo): notas del día,
+otra aula, o "no hay clase". Una sesión vacía no se guarda.
+**"No hay clase" sirve para algo:** el plan de estudio cuenta ese rato como libre (`ocupacionesDeClases` lo salta) y el calendario
+exportado lo quita con EXDATE, así Google y el iPhone tampoco muestran la clase ese día.
+**Ubicación:** texto opcional. Si es un lugar (no un código de aula), se ofrece "Ver en el mapa" con un enlace de búsqueda de Google
+Maps: funciona en el celular y en la PC sin clave de API ni costo.
+**Por qué:** la clase es lo que más se repite en el día de un estudiante, y lo que cambia (el tema, lo que hay que llevar, que se
+suspenda) es justo lo que se olvida. Las notas usan el mismo formato y la misma IA de categorías que las actividades.
+**Código:** `src/lib/clases/sesion.ts` (puro), `src/app/api/eventos/[id]/sesion/route.ts`; pruebas en `scripts/probar-sesiones.ts`.
+

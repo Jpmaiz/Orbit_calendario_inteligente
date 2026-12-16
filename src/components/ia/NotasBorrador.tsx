@@ -21,8 +21,10 @@ export function unirNotas(actuales: Nota[], nuevas: Nota[]): Nota[] {
  * Notas de la tarjeta: lo que Orbit leyó del mensaje (solo lectura, se puede quitar) y "Añade algo más",
  * que la IA reparte en las mismas categorías (POST /api/ia/notas; no guarda nada hasta confirmar).
  */
-export default function NotasBorrador({ notas, cambiar, titulo, deIA }: {
+export default function NotasBorrador({ notas, cambiar, titulo, deIA, etiqueta = 'Notas', vacio, deshabilitado = false }: {
   notas: Nota[]; cambiar: (notas: Nota[]) => void; titulo: string; deIA: boolean;
+  /** Detalles de una clase (v2.19): otro rótulo, otro texto si no hay notas y solo lectura sin conexión. */
+  etiqueta?: string; vacio?: string; deshabilitado?: boolean;
 }) {
   const id = useId();
   const [texto, establecerTexto] = useState('');
@@ -41,7 +43,7 @@ export default function NotasBorrador({ notas, cambiar, titulo, deIA }: {
 
   async function enviar() {
     const escrito = texto.trim();
-    if (!escrito || pendiente) return;
+    if (!escrito || pendiente || deshabilitado) return;
     establecerPendiente(escrito);
     establecerTexto('');
     establecerEstado(null);
@@ -72,7 +74,7 @@ export default function NotasBorrador({ notas, cambiar, titulo, deIA }: {
     <div className="space-y-4">
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-[#647168]">Notas</p>
+          <p className="text-xs font-medium text-[#647168]">{etiqueta}</p>
           {deIA && <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#35695D]">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.1 2.1M15.6 15.6l2.1 2.1M6.3 17.7l2.1-2.1M15.6 8.4l2.1-2.1" /></svg>
             Orbit las sacó de tu mensaje
@@ -86,10 +88,10 @@ export default function NotasBorrador({ notas, cambiar, titulo, deIA }: {
                 className={'orbit-aparece inline-flex min-h-8 max-w-full items-center gap-0.5 rounded-full border py-0.5 pl-2.5 pr-0.5 text-[13px] transition-colors '
                   + (nuevas.has(clave(nota)) ? 'border-[#BFE5D0] bg-[#E7F8EF] text-[#1F5D50]' : 'border-[#E3E8DE] bg-[#F4F6F1] text-[#263D34]')}>
                 <span className="min-w-0">{nota.texto}</span>
-                <button type="button" aria-label={`Quitar «${nota.texto}»`} onClick={() => cambiar(notas.filter((n) => clave(n) !== clave(nota)))}
+                {!deshabilitado && <button type="button" aria-label={`Quitar «${nota.texto}»`} onClick={() => cambiar(notas.filter((n) => clave(n) !== clave(nota)))}
                   className={"relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#647168] before:absolute before:-inset-2 before:content-[''] hover:bg-[#E3E8DE] hover:text-[#263D34] " + foco}>
                   <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
-                </button>
+                </button>}
               </li>)}
             </ul>
           </div>)}
@@ -97,11 +99,11 @@ export default function NotasBorrador({ notas, cambiar, titulo, deIA }: {
             <span aria-hidden="true" className="orbit-gira h-3.5 w-3.5 shrink-0 rounded-full border-2 border-[#9AA59D] border-r-transparent" />
             «{pendiente}»
           </p>}
-          {!grupos.length && !pendiente && <p className="text-[13px] text-[#647168]">{deIA ? 'Quitaste todas las notas.' : 'Orbit no encontró notas en tu mensaje.'}</p>}
+          {!grupos.length && !pendiente && <p className="text-[13px] text-[#647168]">{vacio ?? (deIA ? 'Quitaste todas las notas.' : 'Orbit no encontró notas en tu mensaje.')}</p>}
         </div>
       </div>
 
-      <div className="space-y-1.5">
+      {!deshabilitado && <div className="space-y-1.5">
         <label htmlFor={id + '-nota'} className="text-xs font-medium text-[#647168]">Añade algo más</label>
         <div className="flex items-center gap-2 rounded-xl border border-[#E3E8DE] bg-white py-1 pl-3 pr-1 transition-colors focus-within:border-[#28746B]">
           <input id={id + '-nota'} type="text" value={texto} maxLength={500} autoComplete="off"
@@ -118,7 +120,7 @@ export default function NotasBorrador({ notas, cambiar, titulo, deIA }: {
           {pendiente ? 'Orbit lo está leyendo…' : estado === 'listo' ? 'Listo, Orbit lo ordenó arriba.'
             : estado === 'tal-cual' ? 'Lo agregué tal cual en «Otros».' : 'Escríbelo como quieras. Orbit lo ordena.'}
         </p>
-      </div>
+      </div>}
     </div>
   );
 }

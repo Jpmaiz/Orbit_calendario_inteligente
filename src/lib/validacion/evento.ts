@@ -1,3 +1,5 @@
+import { normalizarNotas, type Nota } from '@/lib/borrador/notas';
+
 export interface DatosEvento {
   titulo?: string;
   diaSemana?: number;
@@ -7,6 +9,7 @@ export interface DatosEvento {
   materiaId?: string | null;
   vigenteDesde?: Date | null; // inicio del semestre (o de la clase)
   vigenteHasta?: Date | null; // fin del semestre (o de la clase)
+  notas?: Nota[];             // para todas las clases (D28); [] = sin notas
 }
 
 type Resultado = { ok: true; datos: DatosEvento } | { ok: false; error: string };
@@ -103,9 +106,16 @@ export function validarEvento(body: unknown, modo: 'crear' | 'editar'): Resultad
     return { ok: false, error: 'El fin de vigencia debe ser posterior al inicio' };
   }
 
+  // notas para todas las clases (D28): [{ categoria, texto }]
+  if (b.notas !== undefined) {
+    const notas = normalizarNotas(b.notas);
+    if (!notas) return { ok: false, error: 'Notas inválidas: [{ categoria, texto }]' };
+    datos.notas = notas;
+  }
+
   if (!crear && Object.keys(datos).length === 0) {
     return { ok: false, error: 'No hay nada para actualizar' };
   }
 
   return { ok: true, datos };
-}
+}

@@ -36,7 +36,7 @@ const fecha = (v: unknown) => {
 };
 const texto = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 
-function validarMateria(v: unknown): R<MateriaElegida> {
+export function validarMateria(v: unknown): R<MateriaElegida> {
   const m = (v ?? { accion: 'ninguna' }) as Record<string, unknown>;
   if (m.accion === 'vincular' && typeof m.materiaId === 'string' && m.materiaId) {
     return { ok: true, valor: { accion: 'vincular', materiaId: m.materiaId } };

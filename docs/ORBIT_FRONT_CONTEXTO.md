@@ -1,4 +1,4 @@
-# Orbit — Contexto del backend para el front (v2.13 · 18/11/2026)
+# Orbit — Contexto del backend para el front (v2.19 · 01/12/2026)
 
 > **Para la IA que lee este archivo:** eres el asistente de la compañera que construye el **frontend** de Orbit. El backend lo hace Juan Pablo (rama `jp`). Este documento es tu fuente de verdad sobre qué endpoints existen, qué devuelven y cómo deben usarse en las pantallas.
 >
@@ -8,6 +8,12 @@
 
 ## Índice
 
+★ [Novedades de la v2.19 (01/12) — detalles de una clase: notas, "no hay clase" y ubicación](#novedades-219)
+★ [Novedades de la v2.18 (01/12) — traer otro calendario a Orbit (.ics, .zip, Moodle)](#novedades-218)
+★ [Novedades de la v2.17 (01/12) — ver Orbit en Google Calendar, iPhone y Outlook](#novedades-217)
+★ [Novedades de la v2.16 (24/11) — avisos (notificaciones push)](#novedades-216)
+★ [Novedades de la v2.15 (24/11) — PWA: se instala y funciona sin conexión](#novedades-215)
+★ [Novedades de la v2.14 (23/11) — energía por momento del día, sin texto libre](#novedades-214)
 ★ [Novedades de la v2.13 (18/11) — perfil: mi ritmo, lo aprendido, semestre](#novedades-213)
 ★ [Novedades de la v2.12 (18/11) — calendario: plan, duración de exámenes, ventana](#novedades-212)
 ★ [Novedades de la v2.11 (17/11) — apodo en el perfil](#novedades-211)
@@ -32,6 +38,219 @@
 8. [Otras pantallas](#otras)
 9. [Lo que todavía NO existe](#pendiente)
 10. [Ejemplo completo de punta a punta](#ejemplo)
+
+---
+
+<a id="novedades-219"></a>
+## ★ Novedades de la v2.19 (01/12/2026) — Detalles de una clase
+
+Decisión D28. **Migración:** `20261201020000_detalles_clase`. Sin paquetes nuevos.
+
+**Qué hace:** al tocar una clase (la tarjeta morada) se abren sus detalles. Hay dos niveles:
+- **Solo esta clase** (ese día): notas del día ("Hoy: llevar laptop", "Tema: normalización"), otra aula solo ese día, y
+  **"No hay clase"** → ese tiempo queda libre para estudiar (el plan lo usa) y desaparece del calendario exportado.
+- **Todas las clases** de ese horario: notas generales (docente, temas del curso, qué llevar siempre) y la ubicación.
+- **Ubicación opcional con mapa:** si es un lugar (no un código de aula como "LSIS/A1-11"), el back manda `mapa` con un enlace a
+  Google Maps.
+- **Lo que viene de esa materia:** hasta 3 actividades pendientes.
+
+**Endpoints:**
+- `GET /api/eventos/[id]/sesion?fecha=AAAA-MM-DD` → `{ clase: { id, titulo, diaSemana, horaInicio, horaFin, ubicacion, notas,
+  materia, mapa }, fecha, sesion: { notas, ubicacion, sinClase, mapa } | null, proximas: [{ id, titulo, tipo, fechaLimite,
+  horaDefinida }] }`. 400 si esa clase no hay ese día.
+- `PUT /api/eventos/[id]/sesion` `{ fecha, notas?, ubicacion?, sinClase? }` (lo que no viene se conserva) → `{ sesion | null }`.
+- `PATCH /api/eventos/[id]` ahora acepta `notas` (para todas las clases) además de `ubicacion`.
+- `GET /api/agenda` trae `sesiones: [{ eventoFijoId, fecha, notas, ubicacion, sinClase }]` para pintar las tarjetas: "Sin clase"
+  (y contar ese rato como libre), un ícono si hay notas y el aula del día si cambió.
+- Las notas usan el mismo formato y la misma pantalla que en las actividades (`[{ categoria, texto }]`); "Añade algo más" →
+  `POST /api/ia/notas` y se guardan con el PUT o el PATCH.
+
+---
+
+<a id="novedades-218"></a>
+## ★ Novedades de la v2.18 (01/12/2026) — Traer otro calendario a Orbit
+
+Decisión D27. **Migración:** `20261201010000_importar`. **Paquetes nuevos:** `ical.js` (leer .ics) y `fflate` (abrir el .zip de Google).
+
+**Qué hace:** el usuario sube un `.ics` (o el `.zip` que exporta Google Calendar) o pega un enlace (Moodle, la "Dirección secreta en
+formato iCal" de Google, un `webcal://` de iCloud). Orbit lo lee, lo cruza con lo que ya tiene y muestra una lista para revisar. Nada se
+guarda hasta que el usuario confirma.
+- **Horario semanal:** lo que se repite cada semana es una clase fija (o rutina: gimnasio, trabajo). Una clase copiada a mano semana a
+  semana se junta en una sola.
+- **Exámenes y entregas:** lo que dice "examen", "parcial", "entrega", "vence", "due"… (Moodle incluido, con su materia).
+- **Eventos y personales:** lo demás. Lo personal suelto (una cena, un cumpleaños) viene **apagado**.
+- **No se duplica nada:** lo que ya está (por foto, mensaje u otra importación) sale como "Ya está en Orbit"; lo parecido pregunta
+  "¿Es la misma?"; si una clase cambió de hora, pregunta antes de cambiarla; lo que salió de Orbit no vuelve a entrar.
+- La IA solo ayuda con lo dudoso (¿"Lab 3 BD" es de la universidad? ¿se rinde o se asiste?) y solo ve títulos.
+
+**Endpoints:**
+- `POST /api/importar/leer` — multipart con `archivo` (.ics o .zip, máx. 4 MB) **o** JSON `{ enlace }`. Tarda hasta ~15 s.
+  → `{ importacionId, fuente: { tipo, nombre, calendarios }, resumen: { horario, actividades, eventos, personales, yaEstan, cambios },
+  ignorados: { pasados, lejanos, deOrbit, cancelados, diarios, aperturas, excepciones }, ia, items: [...], advertencias }`.
+  400 `{ error }` trae un mensaje listo para mostrar.
+- Cada ítem: `{ indice, grupo: horario|actividades|eventos|personales, clase: evento_fijo|tarea|evento, titulo, tipo, tipoSeguro,
+  inicio, fin, horaDefinida, duracionMin, diasSemana, hora, horaFin, vigencia, ubicacion, descripcion, materiaPropuesta,
+  materiaSiEsClase, estado, detalle, choques, incluir, origen }`.
+  - `estado`: `nuevo` · `ya_esta` (gris, sin interruptor) · `parecido` ("¿Es la misma?": botones **Es la misma** / **Es otra**) ·
+    `actualiza` ("Cambió la fecha…") · `horario_cambio` (botones **Actualizar** / **Dejar como está**) · `borrado` (lo borró antes; apagado).
+  - `detalle`: frase lista para mostrar. `incluir`: cómo viene marcado.
+  - `materiaPropuesta`: igual que en el borrador (vincular / crear / ninguna). Si es `ninguna` y hay `materiaSiEsClase`, mostrar
+    **"Es una materia"** (→ `{ accion: 'crear', nombre: materiaSiEsClase }`).
+  - `tipoSeguro: false` → chips para elegir el tipo (examen, entrega, tarea, proyecto, exposición).
+- `POST /api/importar/confirmar` — `{ importacionId, items: [{ indice, materia?, tipo?, esLaMisma? }] }`: van **solo los marcados**;
+  `materia` y `tipo` solo si el usuario los cambió; `esLaMisma: false` solo si tocó "Es otra". En `horario_cambio`, marcado = actualizar.
+  → 201 `{ importacionId, creados: { tareas, eventos, clases, materias }, actualizados, omitidos }`.
+- `POST /api/importar/deshacer` — `{ importacionId }` → borra lo que entró y devuelve lo cambiado. Hasta 7 días.
+- `GET /api/importar` — últimas 5 importaciones con `sePuedeDeshacer`.
+
+**Para el front:** botón **"Traer de otro calendario"** en "Tu calendario" (Perfil) y, si se puede, aceptar `.ics` en el selector de
+archivos de la captura. El detalle de la pantalla de revisión está en el traspaso del proyecto `claude/para-front-2026-12-01-importar.md`.
+
+---
+
+<a id="novedades-217"></a>
+## ★ Novedades de la v2.17 (01/12/2026) — Ver Orbit en Google Calendar, iPhone y Outlook
+
+Decisión D26. **Migración:** `20261201000000_calendario`. Sin paquetes nuevos.
+
+**Qué hace:** el usuario se suscribe UNA vez a un enlace privado y su calendario de siempre muestra lo de Orbit, actualizado solo
+(iPhone: minutos u horas; Google: hasta un día; eso lo decide Google). No es sincronización de dos vías: lo que se edita en Google
+no vuelve a Orbit.
+- **Clases:** se repiten cada semana hasta el fin del semestre.
+- **Examen y exposición:** a su hora, con su duración. **Entrega, tarea y proyecto:** "Vence: Informe · Redes II".
+- **Bloques de estudio guardados:** "Estudiar: Parcial 2 · Redes II" o "Repasar: …".
+- Sin alarmas: Orbit ya avisa (D25). Lo que vino importado de otro calendario no se vuelve a exportar.
+
+**Para el front — sección "Tu calendario" en Perfil** (sin texto libre):
+- `GET /api/calendario` → `{ activo, enlaces: { url, webcal, google } | null, incluye: { clases, actividades, estudio } }`.
+- Sin enlace (`activo: false`): botón **"Ver Orbit en mi calendario"** → `POST /api/calendario` (devuelve lo mismo que GET).
+- Con enlace, tres botones (el del sistema del usuario primero):
+  - **"Agregar a Google Calendar"** → abrir `enlaces.google` en pestaña nueva (ya trae el calendario listo para agregar).
+  - **"Agregar al iPhone"** (y Mac) → `location.href = enlaces.webcal` (abre "Suscribirse" del Calendario).
+  - **"Copiar enlace"** → `enlaces.url` al portapapeles (para Outlook u otros).
+- Tres interruptores → `PATCH /api/calendario { clases?, actividades?, estudio? }`: "Clases", "Exámenes, entregas y eventos",
+  "Bloques de estudio".
+- **"Descargar .ics"** → enlace a `GET /api/calendario/descargar` (copia suelta que no se actualiza).
+- **"Cambiar enlace"** → `POST /api/calendario` con confirmación ("El enlace anterior deja de funcionar; tendrás que volver a
+  agregarlo"). **"Desconectar"** → `DELETE /api/calendario`.
+- Nota fija debajo: "Google tarda hasta un día en mostrar los cambios."
+- Sin conexión: deshabilitado, como el resto de acciones.
+
+**Público (sin sesión):** `GET /api/calendario/<token>.ics` es lo que leen Google y Apple. Token inválido o cambiado → 404.
+
+---
+
+<a id="novedades-216"></a>
+## ★ Novedades de la v2.16 (24/11/2026) — Avisos (notificaciones push)
+
+Decisión D25. **Migración:** `20261124000000_avisos`. Paquete nuevo: `web-push`.
+
+**Qué avisa Orbit** (nada más, para no cansar):
+- **Antes de cada bloque de estudio guardado**, unos 15 min antes: "En 15 min: Examen de Redes · Estudio de 20:00 a 21:00".
+- **A las 20:00**, solo si algo vence mañana: "Mañana: Examen de Redes (09:00)" o "Mañana tienes 3 cosas".
+- Tocar el aviso abre Orbit en Tu día.
+
+**Para el front — interruptor "Avisos" en el perfil** (sin texto; todo con `src/lib/pwa/avisos.ts`):
+- `avisosDisponibles()`: si es false, mostrar "En iPhone, primero instala Orbit en tu pantalla de inicio" (o nada en navegadores sin soporte).
+- `avisosActivos()`: estado del interruptor en ESTE dispositivo.
+- `activarAvisos()` / `desactivarAvisos()` → `{ ok } | { ok: false, mensaje }` (mensaje listo para mostrar). El permiso del navegador se
+  pide **solo al tocar el interruptor**.
+- `probarAvisos()`: botón "Probar" que manda un aviso de prueba.
+- `GET /api/avisos` → `{ configurado, preferencias: { bloques, manana }, dispositivos }`. Si `configurado` es false, ocultar la sección.
+- Dos interruptores más: "Antes de estudiar" y "La noche antes" → `PATCH /api/avisos { bloques?: boolean, manana?: boolean }`.
+- Solo funciona en la app publicada (o `npm run build` + `npm start`); en `npm run dev` no hay service worker.
+
+**Endpoints:** `POST`/`DELETE /api/avisos/suscripcion` (los usa `avisos.ts`), `POST /api/avisos/prueba`, y
+`POST /api/avisos/enviar` (solo el cron de Supabase, con `Authorization: Bearer <AVISOS_SECRETO>`).
+
+---
+
+<a id="novedades-215"></a>
+## ★ Novedades de la v2.15 (24/11/2026) — PWA: se instala y funciona sin conexión
+
+Decisión D24. Paquetes nuevos: `@serwist/turbopack`, `serwist`, `esbuild` (devDependencies).
+
+- **Manifiesto:** `src/app/manifest.ts` → `/manifest.webmanifest` (nombre, colores, íconos en `public/icons/`). Abre en `/dia`.
+- **Service worker:** `src/app/sw.ts`, servido en `/serwist/sw.js` por `src/app/serwist/[path]/route.ts`. Se registra en el
+  layout raíz con `SerwistProvider` y **solo corre en producción** (`npm run build` + `npm start`); en `npm run dev` no guarda nada.
+- **Sin conexión:** se ve lo último abierto (páginas y GET de `/api`). Si una pantalla nunca se abrió, sale `/~offline`.
+  Nunca se guardan Supabase ni `/api/ia/*`; los POST/PATCH/DELETE necesitan internet.
+- **Aviso:** `src/components/pwa/AvisoConexion.tsx` muestra "Sin conexión: ves lo último guardado…" arriba. Se puede restilizar.
+- **Privacidad:** al entrar a `/login` o `/registro` se borran las cachés con datos del usuario (`src/lib/pwa/cache.ts`).
+- **Pendiente para el front (opcional):** botón "Instalar Orbit" con el evento `beforeinstallprompt` (Android/Chrome) y, en iPhone,
+  una nota: Compartir → "Agregar a inicio".
+- **Probar:** `npm run build` y `npm start`, abrir `http://localhost:3000`; en Chrome aparece "Instalar". En DevTools → Application
+  se ven el manifiesto y el service worker; con Network → Offline se prueba sin conexión.
+
+---
+
+<a id="novedades-214"></a>
+## ★ Novedades de la v2.14 (23/11/2026) — Energía por momento del día, sin texto libre
+
+**Sin migración** (todo va en `usuarios.ritmo` y `senales_aprendizaje`, que ya existen). Decisión D23.
+
+**Regla nueva:** lo que el estudiante dice de sí mismo (cuándo rinde, cómo está hoy, cuánto tardó) se responde con
+**botones, selectores o chips, nunca con texto libre**. El único texto libre que queda es la captura (el mensaje o la foto del docente).
+
+**0. Se retira "Cuéntale a Orbit tu semana"**
+- `POST /api/perfil/ritmo/interpretar` **ya no existe** (404). Quitar el cuadro de texto y `interpretarSemana` de `contratoPerfil.ts`.
+- Trabajo, gimnasio, etc.: se agregan en el horario como clase fija sin materia (`POST /api/eventos`), con días en botones y horas con selector.
+
+**1. Mi ritmo trae la energía** (`GET /api/perfil` y `PATCH /api/perfil`)
+```ts
+ritmo: {
+  desde, hasta, maxHorasDia, diasLibres,            // igual que antes
+  energia: { manana: Nivel; mediodia: Nivel; tarde: Nivel; noche: Nivel };  // Nivel = 'alta' | 'normal' | 'baja'
+  energiaPreguntada: boolean;                       // ya vio las dos preguntas (respondió o saltó)
+  menosEstudio: number[];                           // días (1–7) con la mitad del tope ("sueles estar cansado")
+  franja: 'manana' | 'tarde' | 'noche' | null;      // SOLO compatibilidad: primer momento alto. No usar en pantallas nuevas.
+}
+```
+- Momentos: **mañana** (inicio del horario–12:00), **mediodía** (12:00–15:00), **tarde** (15:00–19:00), **noche** (19:00–fin del horario).
+- **Las dos preguntas de la primera vez** (se pueden saltar): "¿Cuándo te concentras mejor?" y "¿Cuándo te cuesta más?",
+  con botones Mañana · Mediodía · Tarde · Noche · No sé. Guardar:
+  `PATCH /api/perfil { ritmo: { energia: { <mejor>: "alta", <cuesta>: "baja" }, energiaPreguntada: true } }`
+  ("No sé" = no mandar ese momento; saltar = solo `energiaPreguntada: true`). No dejar elegir el mismo momento en las dos.
+- **Un toque por momento** en el perfil: cicla alta → normal → baja → alta. `PATCH /api/perfil { ritmo: { energia: { tarde: "baja" } } }`.
+- `PATCH { ritmo: { franja } }` (front viejo) sigue funcionando: ese momento pasa a alta.
+
+**2. `GET /api/perfil/energia`** — el mapa del perfil
+```ts
+{
+  momentos: [{ momento, nombre: 'Mañana', desde: '07:00', hasta: '12:00', disponible: boolean, nivel: Nivel, aprendido: boolean }],
+  preguntar: boolean,   // true = mostrar las dos preguntas (nunca las vio)
+  sugerencia: { texto: string, cambio: { energia: {...} } } | null
+}
+```
+- `aprendido: true` = Orbit lo marcó como alto por su cuenta (el usuario no eligió ninguno). Mostrar una etiqueta "aprendido".
+- `disponible: false` = ese momento queda fuera de su horario de estudio (pintarlo apagado).
+- `sugerencia`: "Últimamente mueves tus bloques a la noche. ¿Marco ese momento como el mejor para ti?". Botones
+  **Sí** → `PATCH /api/perfil { ritmo: sugerencia.cambio }` · **No** → nada. Aparece una sola vez (no se repite en 60 días).
+
+**3. Plan de estudio: cada bloque trae su momento y su razón** (`GET /api/plan/[tareaId]`)
+```ts
+propuesta.bloques: [{ inicio, fin, minutos, tipo, demanda: 'profundo' | 'practica' | 'repaso', momento, razon: string | null }]
+```
+- Mostrar `razon` debajo del bloque cuando no es null: "Tu mejor momento", "Repaso al final del día", "Único hueco libre antes de la fecha".
+- El estudio profundo va donde hay energía alta y no donde es baja (salvo que no quede otro hueco); el repaso, al final del día.
+- Orbit aprende sin preguntar: mover un bloque a otra hora del **mismo día** le enseña tu mejor momento; moverlo a otro día no.
+  El front no hace nada extra: basta con mandar `origen: "usuario"` en los bloques movidos (como ya lo hace).
+
+**4. "¿Cómo estás hoy?"** — arriba de Tu día, tres botones opcionales: **Con energía · Normal · Cansado**
+- `GET /api/dia/animo` → `{ hoy: 'energia' | 'normal' | 'cansado' | null, sugerencia: { texto, cambio: { menosEstudio } } | null }`.
+  `hoy` marca el botón ya elegido. Sin respuesta, no insistir ni notificar.
+- `POST /api/dia/animo { estado }` → `{ estado, propuesta: { cambios: [{ id, tareaId, titulo, de: { inicio, fin }, a: { inicio, fin }, razon }], mensaje } }`.
+  - **Cansado:** el estudio profundo de hoy pasa a otros días (si alcanza el tiempo). `mensaje` dice qué se mueve y qué no
+    ("No puedo mover «Examen de Redes»: no queda otro día antes de la fecha.").
+  - **Con energía:** un bloque futuro traído a hoy. `mensaje` = "¿Adelanto 1 h de «Redes» para hoy a las 20:00?".
+  - **Normal:** `cambios: []`, `mensaje: null`.
+  - **No mueve nada.** Mostrar los cambios (de → a) y, si acepta: `POST /api/dia/reacomodar { cambios: [{ id, inicio: a.inicio, fin: a.fin }] }`.
+- `POST /api/dia/reacomodar` → `{ bloques }`; 400 regla, 404 bloque, 409 ya empezó. Todo o nada. Después, recargar Tu día.
+- `sugerencia` (pocas veces): "Los lunes sueles tener poca energía. ¿Te pongo menos estudio ese día?" →
+  **Sí** = `PATCH /api/perfil { ritmo: sugerencia.cambio }`. Aparece una sola vez (no se repite en 60 días).
+
+**5. "Lo que Orbit sabe de ti"** dice ahora "Sueles estudiar en la noche, así que Orbit pone ahí tu estudio más exigente"
+solo cuando lo aprendió (si el usuario eligió su momento, no lo repite). "Empezar de cero" también olvida los "¿Cómo estás hoy?".
 
 ---
 

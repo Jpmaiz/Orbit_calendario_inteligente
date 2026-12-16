@@ -21,6 +21,12 @@ model Usuario {
   nivelNotificacion  String    @default("importante") @map("nivel_notificacion")
   // "Mi ritmo": { desde, hasta, maxHorasDia, diasLibres, franja } (src/lib/usuarios/ritmo.ts). null = valores por defecto
   ritmo              Json?
+  // Avisos push: { bloques, manana } (src/lib/avisos/preferencias.ts). null = todos activados
+  avisos             Json?
+  // Calendario exportado (D26): { clases, actividades, estudio } (src/lib/calendario/preferencias.ts). null = todo incluido
+  calendario         Json?
+  // Enlace privado de suscripción .ics (/api/calendario/<token>.ics). null = sin enlace
+  calendarioToken    String?   @unique @map("calendario_token")
 
   creadoEn       DateTime  @default(now()) @map("creado_en")
   modificadoEn   DateTime  @updatedAt @map("modificado_en")
@@ -36,6 +42,8 @@ model Usuario {
   aliasMaterias    AliasMateria[]
   periodos         PeriodoAcademico[]
   senales          SenalAprendizaje[]
+  suscripcionesPush SuscripcionPush[]
+  sesionesClase     SesionClase[]
 
   @@map("usuarios")
 }
@@ -75,6 +83,8 @@ model EventoFijo {
   uidExterno       String?   @map("uid_externo")
   vigenteDesde     DateTime? @map("vigente_desde")  // inicio del semestre
   vigenteHasta     DateTime? @map("vigente_hasta")  // fin del semestre
+  // Detalles (D28): notas para TODAS las clases de este horario [{ categoria, texto }] (src/lib/borrador/notas.ts)
+  notas            Json?
 
   creadoEn     DateTime  @default(now()) @map("creado_en")
   modificadoEn DateTime  @updatedAt @map("modificado_en")
@@ -82,10 +92,32 @@ model EventoFijo {
 
   usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   materia  Materia? @relation(fields: [materiaId], references: [id])
+  sesiones SesionClase[]
 
   @@index([usuarioId, diaSemana])
   @@unique([usuarioId, uidExterno])
   @@map("eventos_fijos")
+}
+
+/// Una clase en un día concreto (D28): notas de ESE día, otra aula, o "no hay clase" (libera el tiempo para estudiar).
+model SesionClase {
+  id            String   @id @default(uuid())
+  usuarioId     String   @map("usuario_id")
+  eventoFijoId  String   @map("evento_fijo_id")
+  fecha         DateTime @db.Date                 // el día de la clase, en la zona del usuario
+  notas         Json?
+  ubicacion     String?                           // solo ese día ("hoy en el auditorio")
+  sinClase      Boolean  @default(false) @map("sin_clase")
+
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  modificadoEn  DateTime @updatedAt @map("modificado_en")
+
+  usuario     Usuario    @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  eventoFijo  EventoFijo @relation(fields: [eventoFijoId], references: [id], onDelete: Cascade)
+
+  @@unique([eventoFijoId, fecha])
+  @@index([usuarioId, fecha])
+  @@map("sesiones_clase")
 }
 
 model Tarea {
@@ -101,7 +133,8 @@ model Tarea {
   
   estado              String    @default("pendiente")
   completadaEn        DateTime? @map("completada_en")
-  origen              String    @default("manual")
+  origen              String    @default("manual")              // manual | texto | foto | ics
+  uidExterno          String?   @map("uid_externo")             // UID del .ics importado, para no duplicar al reimportar (D27)
 
   dificultad          Int?
   planIA              Json?     @map("plan_ia")
@@ -134,6 +167,7 @@ model Tarea {
   @@index([usuarioId, fechaLimite])
   @@index([usuarioId, estado])
   @@index([venceConId])
+  @@unique([usuarioId, uidExterno])
   @@map("tareas")
 }
 
@@ -169,6 +203,8 @@ model Recordatorio {
   fechaEnvio    DateTime  @map("fecha_envio")
   mensaje       String
   estado        String    @default("pendiente")
+  // Avisos push ya enviados: "bloque:<id>" o "manana:2026-11-24" (uno solo por clave y usuario)
+  clave         String?
 
   creadoEn     DateTime  @default(now()) @map("creado_en")
   modificadoEn DateTime  @updatedAt @map("modificado_en")
@@ -176,7 +212,23 @@ model Recordatorio {
   usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
   @@index([usuarioId, fechaEnvio])
+  @@unique([usuarioId, clave])
   @@map("recordatorios")
+}
+
+/// Dispositivo donde el usuario activó los avisos push (D25). Lo usa solo el backend.
+model SuscripcionPush {
+  id         String   @id @default(uuid())
+  usuarioId  String   @map("usuario_id")
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  creadoEn   DateTime @default(now()) @map("creado_en")
+
+  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("suscripciones_push")
 }
 
 // ============ IA / TRAZABILIDAD ============
