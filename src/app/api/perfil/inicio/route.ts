@@ -30,7 +30,7 @@ export async function GET() {
  * PUT /api/perfil/inicio
  *   Body: { respuestas: { dedicacion, area?, rindeMejor?, cuestaMas?, desde?, hasta?, horasDia?, diasLibres?, dificultades? } }
  *     → aplica las respuestas (ritmo, avisos y modo recomendado) y marca inicioListo.
- *     200 { recomendacion: { modo, titulo, motivo, incluye[] }, resumen[], sugerirAvisos, primerPaso, otrosPasos[],
+ *     200 { recomendacion: { modo, titulo, motivo, incluye[] }, resumen[], sugerirAvisos, primerPaso, otrosPasos[], pasos: { estudiante, profesional } (cada uno { primerPaso, otrosPasos[] }),
  *           modo, vocabulario, funciones }
  *     El modo queda en el recomendado; si elige el otro: PATCH /api/perfil { modo }.
  *   Body: { omitir: true } → solo marca inicioListo (no cambia nada más). 200 { inicioListo: true }
@@ -60,7 +60,7 @@ export async function PUT(req: NextRequest) {
     const a = aplicarRespuestas(v.valor, leerRitmo(actual.ritmo), leerPreferencias(actual.avisos));
     if (!a.ok) return NextResponse.json({ error: a.error }, { status: 400 });
 
-    const { ritmo, avisos, recomendacion, resumen, sugerirAvisos, primerPaso, otrosPasos } = a.valor;
+    const { ritmo, avisos, recomendacion, resumen, sugerirAvisos, primerPaso, otrosPasos, pasos } = a.valor;
     await prisma.usuario.update({
       where: { id: user.id },
       data: {
@@ -73,7 +73,7 @@ export async function PUT(req: NextRequest) {
 
     const modo = recomendacion.modo;
     return NextResponse.json({
-      recomendacion, resumen, sugerirAvisos, primerPaso, otrosPasos,
+      recomendacion, resumen, sugerirAvisos, primerPaso, otrosPasos, pasos,
       modo, vocabulario: VOCABULARIO[modo], funciones: funcionesDe(modo),
     });
   } catch (error) {

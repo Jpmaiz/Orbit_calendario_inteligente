@@ -109,6 +109,14 @@ prueba('Aplicar: lo que no respondió conserva lo que ya tenía; "no sé" deja l
   assert.deepEqual(aplica(valida({ dedicacion: 'estudio' })).ritmo, RITMO_POR_DEFECTO, 'sin respuestas no cambia nada');
 });
 
+prueba('Solo 3 preguntas (dedicación, ritmo y horario) y pasos para los dos modos', () => {
+  assert.deepEqual(PREGUNTAS.map((p) => p.id), ['dedicacion', 'rindeMejor', 'horario']);
+  const a = aplica(valida({ dedicacion: 'trabajo' }));
+  assert.equal(a.pasos.profesional.primerPaso.accion, 'importar_calendario');
+  assert.equal(a.pasos.estudiante.primerPaso.accion, 'subir_horario');
+  assert.deepEqual(a.primerPaso, a.pasos.profesional.primerPaso);
+});
+
 prueba('Aplicar en modo profesional: las frases usan sus palabras y el primer paso es traer el calendario', () => {
   const a = aplica(valida({ dedicacion: 'trabajo', desde: '09:00', hasta: '19:00', dificultades: ['empezar', 'organizar'] }));
   assert.equal(a.recomendacion.modo, 'profesional');

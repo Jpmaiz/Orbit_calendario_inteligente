@@ -7,6 +7,7 @@ import NecesitasInternet from '../pwa/NecesitasInternet';
 import { mensajeError } from '../pwa/errorRed';
 import { sumarDias } from '../calendario/agendaSemana';
 import { AGENDA_ACTUALIZADA } from '../calendario/actualizacionAgenda';
+import { Flecha } from '../calendario/IconosCalendario';
 import type { resumirHoras } from '@/lib/plan/horas';
 
 type DatosHoras = { desde: string; hasta: string } & ReturnType<typeof resumirHoras>;
@@ -29,7 +30,14 @@ export function leerHorasSemana(valor: unknown): DatosHoras {
 }
 
 const numero = new Intl.NumberFormat('es-BO', { maximumFractionDigits: 1 });
-const fecha = new Intl.DateTimeFormat('es-BO', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
+const mes = new Intl.DateTimeFormat('es-BO', { timeZone: 'UTC', month: 'short' });
+/** Igual que en Calendario: «14 – 20 dic» (o «29 dic – 4 ene» si cambia el mes). */
+function rango(desde: string, hasta: string) {
+  const m = (d: string) => mes.format(new Date(d + 'T12:00:00Z')).replace('.', '');
+  const d1 = Number(desde.slice(-2)), d2 = Number(hasta.slice(-2));
+  return m(desde) === m(hasta) ? `${d1} – ${d2} ${m(hasta)}` : `${d1} ${m(desde)} – ${d2} ${m(hasta)}`;
+}
+const flecha = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] text-[#4C5A51] hover:bg-[#EEF1EA] disabled:cursor-not-allowed disabled:opacity-50 ' + 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-2';
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-2';
 const boton = 'inline-flex min-h-11 items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold text-[#35695D] hover:bg-[#F6F7F2] disabled:cursor-not-allowed disabled:opacity-50 ' + foco;
 type Carga = { clave: string; revision: number; modo: string } & ({ datos: DatosHoras; error: null } | { datos: null; error: string });
@@ -87,18 +95,16 @@ export default function HorasSemana({ style }: { style?: CSSProperties }) {
       <div aria-hidden="true" className="h-20 animate-pulse rounded-xl bg-[#ECEFE7] motion-reduce:animate-none" />
     </div> : datos ? <>
       <div className="flex items-center justify-between gap-1">
-        <button type="button" disabled={!enLinea} aria-label="Semana anterior" className={boton + ' w-11 shrink-0'}
+        <button type="button" disabled={!enLinea} aria-label="Semana anterior" className={flecha}
           onClick={() => establecerSemana(sumarDias(datos.desde, -7))}>
-          <span aria-hidden="true">←</span>
+          <Flecha direccion="izquierda" />
         </button>
-        <p aria-live="polite" aria-atomic="true" className="min-w-0 text-center text-xs leading-5 text-[#647168]">
-          <time dateTime={datos.desde}>{fecha.format(new Date(datos.desde + 'T12:00:00Z'))}</time>
-          <span> – </span>
-          <time dateTime={datos.hasta}>{fecha.format(new Date(datos.hasta + 'T12:00:00Z'))}</time>
+        <p aria-live="polite" aria-atomic="true" className="min-w-0 text-center text-[15px] font-semibold tabular-nums text-[#263D34]">
+          {rango(datos.desde, datos.hasta)}
         </p>
-        <button type="button" disabled={!enLinea} aria-label="Semana siguiente" className={boton + ' w-11 shrink-0'}
+        <button type="button" disabled={!enLinea} aria-label="Semana siguiente" className={flecha}
           onClick={() => establecerSemana(sumarDias(datos.desde, 7))}>
-          <span aria-hidden="true">→</span>
+          <Flecha direccion="derecha" />
         </button>
       </div>
       <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-[#F6F7F2] p-4">
@@ -126,7 +132,7 @@ export default function HorasSemana({ style }: { style?: CSSProperties }) {
         })}</ul>}
       {funciones.exportarHoras && <a href={'/api/horas?formato=csv&semana=' + encodeURIComponent(datos.desde)}
         aria-disabled={!enLinea} tabIndex={enLinea ? undefined : -1} onClick={(e) => { if (!enLinea) e.preventDefault(); }}
-        className={boton + ' self-start text-left underline underline-offset-4 ' + (!enLinea ? 'pointer-events-none opacity-50' : '')}>Descargar horas (CSV)</a>}
+        className={boton + ' -ml-3 self-start text-left ' + (!enLinea ? 'pointer-events-none opacity-50' : '')}>Descargar horas (CSV)</a>}
     </> : <div className="space-y-2">
       <p role="alert" className="text-sm leading-6 text-[#647168]">{error}</p>
       <div className="flex flex-wrap gap-2">

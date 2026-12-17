@@ -5,7 +5,8 @@ export type DatosInicio = {
   preguntas: Pregunta[];
   respuestas: Record<string, unknown>;
 };
-export type ResultadoInicio = Pick<Aplicacion, 'resumen' | 'recomendacion' | 'primerPaso' | 'otrosPasos' | 'sugerirAvisos'>;
+export type ResultadoInicio = Pick<Aplicacion, 'resumen' | 'recomendacion' | 'primerPaso' | 'otrosPasos' | 'sugerirAvisos'>
+  & { pasos?: Aplicacion['pasos'] };
 const objeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const textos = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
@@ -40,7 +41,10 @@ export function leerResultadoInicio(valor: unknown): ResultadoInicio {
     || !textos(valor.recomendacion.incluye) || !Array.isArray(valor.otrosPasos)) {
     throw new Error('Las respuestas se guardaron, pero no se pudo leer el resumen. Vuelve a tu día para continuar.');
   }
-  for (const paso of [valor.primerPaso, ...valor.otrosPasos]) {
+  const porModo = objeto(valor.pasos) ? [valor.pasos.estudiante, valor.pasos.profesional] : [];
+  if (porModo.some((m) => !objeto(m) || !Array.isArray(m.otrosPasos))) delete valor.pasos;
+  const extra = objeto(valor.pasos) ? porModo.flatMap((m) => [(m as Record<string, unknown>).primerPaso, ...((m as Record<string, unknown>).otrosPasos as unknown[])]) : [];
+  for (const paso of [valor.primerPaso, ...valor.otrosPasos, ...extra]) {
     if (!objeto(paso) || typeof paso.texto !== 'string'
       || !['subir_horario', 'importar_calendario', 'agregar', 'agregar_compromiso'].includes(String(paso.accion))) {
       throw new Error('Las respuestas se guardaron, pero no se pudo leer el siguiente paso. Vuelve a tu día para continuar.');

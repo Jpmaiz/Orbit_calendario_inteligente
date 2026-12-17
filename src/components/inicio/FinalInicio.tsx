@@ -54,6 +54,8 @@ export default function FinalInicio({ resultado }: { resultado: ResultadoInicio 
   const otroModo = modo === 'estudiante' ? 'profesional' : 'estudiante';
   const recomendado = resultado.recomendacion.modo;
   const esRecomendado = modo === recomendado;
+  // Los pasos del modo elegido (si el back no los manda por modo, los de la recomendación)
+  const { primerPaso, otrosPasos } = resultado.pasos?.[modo] ?? resultado;
   const nombreModo = (m: Modo) => (m === 'profesional' ? 'profesionales' : 'estudiantes');
 
   useEffect(() => {
@@ -112,8 +114,8 @@ export default function FinalInicio({ resultado }: { resultado: ResultadoInicio 
       <div className="space-y-3 text-sm leading-6 text-[#647168]">
         <h2 className="font-semibold text-[#263D34]">Tu primer paso</h2>
         <button type="button" disabled={cambiando || !enLinea} className={principal}
-          onClick={() => actuar(resultado.primerPaso)}>{resultado.primerPaso.texto}</button>
-        <ul className="space-y-2">{resultado.otrosPasos.map((p, i) => <li key={i}>
+          onClick={() => actuar(primerPaso)}>{primerPaso.texto}</button>
+        <ul className="space-y-2">{otrosPasos.map((p, i) => <li key={i}>
           <button type="button" disabled={cambiando || !enLinea} className={boton + ' text-left text-[#35695D] underline underline-offset-4'}
             onClick={() => actuar(p)}>{p.texto}</button>
         </li>)}</ul>

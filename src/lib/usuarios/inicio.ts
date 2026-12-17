@@ -53,8 +53,8 @@ export type Pregunta = {
   porDefecto: unknown;
 };
 
-/** Las preguntas, en orden. El front las dibuja tal cual (una por pantalla). */
-export const PREGUNTAS: Pregunta[] = [
+/** Todas las preguntas que Orbit sabe interpretar (la validación las sigue aceptando). */
+const TODAS: Pregunta[] = [
   {
     id: 'dedicacion', texto: '¿A qué te dedicas?', ayuda: 'Así Orbit usa las palabras y funciones que te sirven.',
     tipo: 'una', obligatoria: true, soloSi: null, porDefecto: null,
@@ -114,6 +114,13 @@ export const PREGUNTAS: Pregunta[] = [
     ],
   },
 ];
+
+/**
+ * Las que se muestran, en orden (el front las dibuja tal cual, una por pantalla). Solo 3: cada una cambia algo que el
+ * usuario ve en su primer día (vocabulario, dónde va lo pesado y el horario). El resto se pregunta después, en contexto.
+ */
+export const PREGUNTAS: Pregunta[] = (['dedicacion', 'rindeMejor', 'horario'] as const)
+  .map((id) => TODAS.find((p) => p.id === id)!);
 
 type Resultado<T> = { ok: true; valor: T } | { ok: false; error: string };
 const esHora = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
@@ -228,7 +235,21 @@ export type Aplicacion = {
   sugerirAvisos: boolean;
   primerPaso: Paso;
   otrosPasos: Paso[];
+  /** Los pasos de cada modo: si en la pantalla final elige el otro modo, el front usa los de ese modo */
+  pasos: Record<Modo, { primerPaso: Paso; otrosPasos: Paso[] }>;
 };
+
+function pasosDe(modo: Modo, dedicacion: Dedicacion): { primerPaso: Paso; otrosPasos: Paso[] } {
+  const profesional = modo === 'profesional';
+  const primerPaso: Paso = profesional
+    ? { accion: 'importar_calendario', texto: 'Trae tus reuniones de Google u Outlook' }
+    : { accion: 'subir_horario', texto: 'Sube tu horario de clases (PDF o foto)' };
+  const otrosPasos: Paso[] = [
+    { accion: 'agregar', texto: profesional ? 'Agrega tu primer plazo' : 'Agrega tu primera tarea o examen' },
+  ];
+  if (dedicacion === 'ambos') otrosPasos.push({ accion: 'agregar_compromiso', texto: 'Agrega tu horario de trabajo' });
+  return { primerPaso, otrosPasos };
+}
 
 /**
  * Traduce las respuestas a cambios reales (el sistema decide, D23). La energía se arma de nuevo con estas dos
@@ -289,21 +310,15 @@ export function aplicarRespuestas(r: Respuestas, ritmoActual: Ritmo, avisosActua
     resumen.push(`En "Semana" verás todo junto: ${voc.clases.toLowerCase()}, ${voc.examenes.toLowerCase()} y ${voc.bloques.toLowerCase()}.`);
   }
 
-  const profesional = recomendacion.modo === 'profesional';
-  const primerPaso: Paso = profesional
-    ? { accion: 'importar_calendario', texto: 'Trae tus reuniones de Google u Outlook' }
-    : { accion: 'subir_horario', texto: 'Sube tu horario de clases (PDF o foto)' };
-  const otrosPasos: Paso[] = [
-    { accion: 'agregar', texto: profesional ? 'Agrega tu primer plazo' : 'Agrega tu primera tarea o examen' },
-  ];
-  if (r.dedicacion === 'ambos') otrosPasos.push({ accion: 'agregar_compromiso', texto: 'Agrega tu horario de trabajo' });
+  const pasos = { estudiante: pasosDe('estudiante', r.dedicacion), profesional: pasosDe('profesional', r.dedicacion) };
+  const { primerPaso, otrosPasos } = pasos[recomendacion.modo];
 
   return {
     ok: true,
     valor: {
       ritmo: v.ritmo, avisos, recomendacion, resumen,
       sugerirAvisos: dif.includes('entregas') || dif.includes('olvidar'),
-      primerPaso, otrosPasos,
+      primerPaso, otrosPasos, pasos,
     },
   };
 }

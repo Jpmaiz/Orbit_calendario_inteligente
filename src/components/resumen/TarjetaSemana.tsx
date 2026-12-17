@@ -109,7 +109,7 @@ export default function TarjetaSemana({ soloSiDestacar = false }: { soloSiDestac
         <ul className="space-y-3">{datos.sugerencias.map((s) => <li key={s.id} className="text-sm leading-6">
           <p className="text-[#647168]">{s.texto}</p>
           <button type="button" disabled={!enLinea || plan !== null} onClick={() => actuar(s.accion, s.texto)}
-            className={'-ml-2 min-h-11 rounded-lg px-2 py-2 text-left font-semibold text-[#35695D] underline underline-offset-4 hover:text-[#2D5C51] disabled:cursor-not-allowed disabled:opacity-50 ' + foco}>{s.boton}</button>
+            className={'-ml-2 min-h-11 rounded-lg px-2 py-2 text-left font-semibold text-[#35695D] hover:bg-[#F1F5F0] hover:text-[#2D5C51] disabled:cursor-not-allowed disabled:opacity-50 ' + foco}>{s.boton}</button>
         </li>)}</ul>
       </div>}
       <NecesitasInternet />
