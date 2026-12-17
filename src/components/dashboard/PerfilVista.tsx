@@ -117,39 +117,41 @@ export default function PerfilVista({ nombre, apodo = null, correo, fotoUrl = nu
   const listaMaterias = materias.carga?.datos ?? [];
   const totalHoras = horas.carga?.datos?.total ?? null;
   const decimal = (n: number) => n.toLocaleString('es-BO', { maximumFractionDigits: 1 });
-  const icono = (d: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">{d}</svg>;
+  const icono = (d: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">{d}</svg>;
   const cargando = <p role="status" className={'text-sm text-[#647168] ' + modulo}>Cargando…</p>;
 
   const burbujas: Burbuja[] = [
     {
       id: 'ritmo', titulo: 'Mi ritmo', valor: ritmo ? `${ritmo.desde.replace(/^0/, '')}–${ritmo.hasta.replace(/^0/, '')}` : '…',
-      tono: { fondo: '#DDEBE2', tinta: '#35695D' }, icono: icono(<><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>),
+      tono: { fondo: '#DDEBE2', tinta: '#35695D' }, icono: icono(<><circle cx="12" cy="12" r="4" fill="currentColor" fillOpacity=".2" /><path d="M12 2.75v1.5M12 19.75v1.5M2.75 12h1.5M19.75 12h1.5M5.46 5.46l1.06 1.06M17.48 17.48l1.06 1.06M5.46 18.54l1.06-1.06M17.48 6.52l1.06-1.06" /></>),
       contenido: () => perfil.carga?.error ? <CargaFallida texto="No pude cargar tu ritmo." recargar={perfil.recargar} className={modulo} />
         : perfil.carga?.datos ? <MiRitmo inicial={perfil.carga.datos.ritmo} clases={agenda.agenda?.clases ?? []} /> : cargando,
     },
     {
       id: 'materias', titulo: v.materias, valor: materias.carga?.datos ? String(listaMaterias.length) : '…', puntos: listaMaterias.map((m) => m.color),
-      tono: { fondo: '#DCEDEF', tinta: '#2F7A80' }, icono: icono(<><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z" /><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13Z" /></>),
+      tono: { fondo: '#DCEDEF', tinta: '#2F7A80' }, icono: icono(modo === 'profesional'
+        ? <><path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l2 2h7.2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" fill="currentColor" fillOpacity=".2" /><path d="M3.5 10.5h17" /></>
+        : <><path d="M12 6.8C10 5.3 7 4.9 4 5.5v12.8c3-.6 6-.2 8 1.3 2-1.5 5-1.9 8-1.3V5.5c-3-.6-6-.2-8 1.3Z" fill="currentColor" fillOpacity=".2" /><path d="M12 6.8v12.8" /></>),
       contenido: () => materiasSeccion,
     },
     {
       id: 'horas', titulo: 'Horas planificadas esta semana', valor: totalHoras ? `${decimal(totalHoras.planificadas)} h` : '…',
-      tono: { fondo: '#F6EBD3', tinta: '#916820' }, icono: icono(<><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>),
+      tono: { fondo: '#F6EBD3', tinta: '#916820' }, icono: icono(<><circle cx="12" cy="12" r="8.5" fill="currentColor" fillOpacity=".2" /><path d="M12 7.5V12l3 2" /></>),
       contenido: () => <HorasSemana />,
     },
     {
       id: 'sabe', titulo: 'Lo que Orbit sabe', valor: aprendizaje.carga?.datos ? (aprendizaje.carga.datos.frases.length ? `${aprendizaje.carga.datos.frases.length} ${aprendizaje.carga.datos.frases.length === 1 ? 'cosa' : 'cosas'}` : 'Aprendiendo') : '…',
-      tono: { fondo: '#E9E4F4', tinta: '#6C5FC7' }, icono: icono(<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z" />),
+      tono: { fondo: '#E9E4F4', tinta: '#6C5FC7' }, icono: icono(<><path d="M10.5 4.5l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6Z" fill="currentColor" fillOpacity=".2" /><path d="M17.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z" /></>),
       contenido: () => <LoQueSabe />,
     },
     {
       id: 'calendario', titulo: 'Calendario', valor: calendario.carga?.datos ? (calendario.carga.datos.activo ? 'Conectado' : 'Sin conectar') : '…',
-      tono: { fondo: '#E1ECE6', tinta: '#1F5D50' }, icono: icono(<><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>),
+      tono: { fondo: '#E1ECE6', tinta: '#1F5D50' }, icono: icono(<><rect x="3.5" y="5" width="17" height="15" rx="3" fill="currentColor" fillOpacity=".2" /><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" /></>),
       contenido: () => <TuCalendario />,
     },
     ...(avisos?.visible ? [{
       id: 'avisos', titulo: 'Avisos', valor: avisos.activos ? 'Activos' : 'Apagados',
-      tono: { fondo: '#E4EBF6', tinta: '#3E6A99' }, icono: icono(<><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5Z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></>),
+      tono: { fondo: '#E4EBF6', tinta: '#3E6A99' }, icono: icono(<><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z" fill="currentColor" fillOpacity=".2" /><path d="M10 20.5a2.3 2.3 0 0 0 4 0M12 3v2" /></>),
       contenido: () => <Avisos />,
     } satisfies Burbuja] : []),
     {

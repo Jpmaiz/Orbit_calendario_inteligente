@@ -25,19 +25,35 @@ import { mensajeError } from '../pwa/errorRed';
 export const ORBIT_AGREGADO = 'orbit:agregado';
 
 const principal = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#234F45] px-4 text-sm font-semibold text-white transition-[background-color,transform] hover:bg-[#316457] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-2';
+const chip = 'orbit-aparece inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-2 text-left text-xs transition-[border-color,transform] hover:-translate-y-px disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] ';
 const herramienta = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#CEDFD5] bg-white px-3 text-sm font-medium text-[#35695D] transition-colors hover:bg-[#EDF4E8] focus-within:ring-2 focus-within:ring-[#28746B]';
 
 /** Ejemplos reales: el placeholder se escribe solo y las sugerencias se pueden tocar. */
-const EJEMPLOS = [
-  'examen de redes el miércoles',
-  'tenis martes y jueves a las 18:00',
-  'pega aquí lo que te mandaron por WhatsApp',
-  'reunión de grupo mañana a las 4',
-];
-const SUGERENCIAS = [
-  'Examen teórico de Redes el siguiente miércoles',
-  'Entregar informe de Datos el viernes y reunión de grupo mañana a las 16:00',
-];
+const EJEMPLOS = {
+  estudiante: [
+    'examen de redes el miércoles',
+    'tenis martes y jueves a las 18:00',
+    'pega aquí lo que te mandaron por WhatsApp',
+    'reunión de grupo mañana a las 4',
+  ],
+  profesional: [
+    'reunión con el cliente mañana a las 10',
+    'entregar el informe el viernes',
+    'pega aquí el correo que te mandaron',
+    'gimnasio lunes y miércoles a las 7',
+  ],
+};
+/** Cortas, para tocar y ver cómo Orbit las ordena. */
+const SUGERENCIAS = {
+  estudiante: [
+    'Examen de Redes el miércoles',
+    'Informe de Datos el viernes',
+  ],
+  profesional: [
+    'Reunión con el cliente mañana a las 10',
+    'Entregar propuesta el viernes',
+  ],
+};
 const PASOS_ARCHIVO = ['Preparando tu archivo', 'Leyendo la imagen', 'Revisándola otra vez para no equivocarme', 'Armando tu borrador'];
 
 async function consultar(url: string, body?: unknown): Promise<unknown> {
@@ -57,7 +73,9 @@ export default function CapturaRapida({ tituloId, ocupado: bloqueado = false, on
   onOcupadoChange: (ocupado: boolean) => void;
   onCerrar: () => void;
 }) {
-  const { vocabulario: v, f } = useVocabulario();
+  const { vocabulario: v, f, modo } = useVocabulario();
+  const ejemplos = EJEMPLOS[modo === 'profesional' ? 'profesional' : 'estudiante'];
+  const sugerencias = SUGERENCIAS[modo === 'profesional' ? 'profesional' : 'estudiante'];
   const router = useRouter();
   const { datos: datosPeriodos, guardando: guardandoPeriodo, recargar: recargarPeriodos } = usePeriodos();
   const [texto, establecerTexto] = useState('');
@@ -101,21 +119,21 @@ export default function CapturaRapida({ tituloId, ocupado: bloqueado = false, on
     let frase = 0, letras = 0, borrando = false;
     let temporizador: ReturnType<typeof setTimeout>;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      temporizador = setTimeout(() => establecerPlaceholder('Ej. ' + EJEMPLOS[0]), 0);
+      temporizador = setTimeout(() => establecerPlaceholder('Ej. ' + ejemplos[0]), 0);
       return () => clearTimeout(temporizador);
     }
     const paso = () => {
-      const actual = EJEMPLOS[frase];
+      const actual = ejemplos[frase];
       letras += borrando ? -1 : 1;
       establecerPlaceholder('Ej. ' + actual.slice(0, letras));
       let espera = borrando ? 22 : 48;
       if (!borrando && letras === actual.length) { borrando = true; espera = 1600; }
-      else if (borrando && letras === 0) { borrando = false; frase = (frase + 1) % EJEMPLOS.length; espera = 350; }
+      else if (borrando && letras === 0) { borrando = false; frase = (frase + 1) % ejemplos.length; espera = 350; }
       temporizador = setTimeout(paso, espera);
     };
     temporizador = setTimeout(paso, 400);
     return () => clearTimeout(temporizador);
-  }, [texto, borrador, exito, enviando]);
+  }, [texto, borrador, exito, enviando, ejemplos]);
 
   // Pasos de la lectura de un archivo: avanzan mientras el servidor trabaja (el último espera la respuesta)
   useEffect(() => {
@@ -436,12 +454,23 @@ export default function CapturaRapida({ tituloId, ocupado: bloqueado = false, on
             {!texto.trim() && <div className="space-y-2">
               <p className="text-xs font-semibold text-[#647168]">Prueba con</p>
               <div className="flex flex-wrap gap-2">
-                {SUGERENCIAS.map((s, i) => <button key={s} type="button" disabled={!enLinea} onClick={() => void extraer(s)} style={{ ['--i' as string]: i }}
-                  className="orbit-aparece rounded-xl border border-[#CEDFD5] bg-white px-3 py-2 text-left text-xs text-[#263D34] transition-[border-color,transform] hover:-translate-y-px hover:border-[#35695D] disabled:pointer-events-none disabled:opacity-50">{s}</button>)}
-                <button type="button" disabled={!enLinea} onClick={() => entradaArchivo.current?.click()} style={{ ['--i' as string]: SUGERENCIAS.length }}
-                  className="orbit-aparece rounded-xl border border-dashed border-[#93B4A5] bg-[#EDF4E8] px-3 py-2 text-left text-xs font-semibold text-[#35695D] transition-transform hover:-translate-y-px disabled:pointer-events-none disabled:opacity-50">
-                  Tu horario del SIAAN en PDF o foto
-                </button>
+                {sugerencias.map((s, i) => <button key={s} type="button" disabled={!enLinea} onClick={() => void extraer(s)} style={{ ['--i' as string]: i }}
+                  className={chip + ' border-[#CEDFD5] bg-white text-[#263D34] hover:border-[#35695D]'}>
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-[#35695D]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                  {s}</button>)}
+                <button type="button" onClick={() => { onCerrar(); router.push('/semana'); }} style={{ ['--i' as string]: sugerencias.length }}
+                  className={chip + ' border-[#CEDFD5] bg-white text-[#263D34] hover:border-[#35695D]'}>
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-[#35695D]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3" fill="currentColor" fillOpacity=".14" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+                  ¿Cómo viene mi semana?</button>
+                {modo === 'profesional'
+                  ? <button type="button" disabled={!enLinea} onClick={() => { onCerrar(); abrirImportar(); }} style={{ ['--i' as string]: sugerencias.length + 1 }}
+                    className={chip + ' border-dashed border-[#93B4A5] bg-[#EDF4E8] font-semibold text-[#35695D]'}>
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 7.5h10M7 7.5l3-3M7 7.5l3 3M17 16.5H7M17 16.5l-3-3M17 16.5l-3 3" /></svg>
+                    Trae tus reuniones de Google u Outlook</button>
+                  : <button type="button" disabled={!enLinea} onClick={() => entradaArchivo.current?.click()} style={{ ['--i' as string]: sugerencias.length + 1 }}
+                    className={chip + ' border-dashed border-[#93B4A5] bg-[#EDF4E8] font-semibold text-[#35695D]'}>
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z" fill="currentColor" fillOpacity=".14" /><path d="M14 3.5V8h4.5M9 13h6M9 16.5h4" /></svg>
+                    Tu horario del SIAAN en PDF o foto</button>}
               </div>
             </div>}
 
@@ -456,14 +485,14 @@ export default function CapturaRapida({ tituloId, ocupado: bloqueado = false, on
                     if (esArchivoCalendario(f)) { onCerrar(); abrirImportar(f); return; }
                     void extraerArchivo(f);
                   }} />
-                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 9A2.5 2.5 0 0 1 6 6.5h1.7l1.4-2a1.5 1.5 0 0 1 1.2-.6h3.4a1.5 1.5 0 0 1 1.2.6l1.4 2H18A2.5 2.5 0 0 1 20.5 9v8.5A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5Z" fill="currentColor" fillOpacity=".12" /><circle cx="12" cy="13" r="3.4" /><path d="M17 9.5h.01" strokeWidth="2.4" /></svg>
                 Foto o PDF
               </label>
               {dictado.disponible && (
                 <button type="button" onClick={dictado.alternar} aria-pressed={dictado.escuchando}
                   aria-label={dictado.escuchando ? 'Dejar de dictar' : 'Dictar'}
                   className={herramienta + ' w-11 px-0 ' + (dictado.escuchando ? 'border-[#A34955] text-[#A34955]' : '')}>
-                  <svg viewBox="0 0 24 24" className={'h-[18px] w-[18px] ' + (dictado.escuchando ? 'animate-pulse' : '')} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+                  <svg viewBox="0 0 24 24" className={'h-[18px] w-[18px] ' + (dictado.escuchando ? 'animate-pulse' : '')} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8.75" y="3" width="6.5" height="11.5" rx="3.25" fill="currentColor" fillOpacity=".14" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" /></svg>
                 </button>
               )}
               <button type="submit" className={principal + ' ml-auto'} disabled={!texto.trim() || !enLinea}>Agregar</button>
