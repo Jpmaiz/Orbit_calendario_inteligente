@@ -1,13 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import NecesitasInternet from '@/components/pwa/NecesitasInternet';
+import { useEnLinea } from '@/components/pwa/useEnLinea';
+import { mensajeError } from '@/components/pwa/errorRed';
 import { useFormStatus } from 'react-dom';
 import estilos from './auth.module.css';
 
 type Campo = 'nombre' | 'email' | 'password' | 'confirmacion';
 type Errores = Partial<Record<Campo, string>>;
-type Props = { tipo: 'login' | 'registro'; accion: (datos: FormData) => Promise<void>; error?: string; mensaje?: string };
+type Props = { tipo: 'login' | 'registro'; accion: (datos: FormData) => Promise<void>; error?: string; mensaje?: string; correo?: string; reenviar?: boolean };
 
 function traducirError(error: string, registro: boolean): string {
   switch (error) {
@@ -70,7 +73,7 @@ function ContenidoFormulario({ registro, errores, onChange, onBlur }: {
   </>;
 }
 
-export default function FormularioAuth({ tipo, accion, error, mensaje }: Props) {
+export default function FormularioAuth({ tipo, accion, error, mensaje, correo, reenviar = false }: Props) {
   const registro = tipo === 'registro';
   const formulario = useRef<HTMLFormElement>(null);
   const enviando = useRef(false);
@@ -117,6 +120,76 @@ export default function FormularioAuth({ tipo, accion, error, mensaje }: Props) 
     <form ref={formulario} action={enviar} onSubmit={validar} noValidate className={estilos.formulario}>
       <ContenidoFormulario registro={registro} errores={errores} onChange={campo => actualizar(campo)} onBlur={campo => actualizar(campo, true)} />
     </form>
+    {!registro && reenviar && correo && <ReenviarCorreo key={correo} correo={correo} />}
     <p className={estilos.enlaceAlternativo}>{registro ? '¿Ya tienes cuenta?' : '¿No tienes cuenta?'} <Link href={registro ? '/login' : '/registro'}>{registro ? 'Iniciar sesión' : 'Crear cuenta'}<Flecha /></Link></p>
   </>;
+}
+
+/** Reenvío independiente del formulario de acceso; conserva los mensajes de la API. */
+function ReenviarCorreo({ correo }: { correo: string }) {
+  const enLinea = useEnLinea();
+  const enCurso = useRef(false);
+  const solicitud = useRef<AbortController | null>(null);
+  const [enviando, establecerEnviando] = useState(false);
+  const [limite, establecerLimite] = useState(0);
+  const [restantes, establecerRestantes] = useState(0);
+  const [mensaje, establecerMensaje] = useState<string | null>(null);
+  const [error, establecerError] = useState<string | null>(null);
+
+  useEffect(() => () => solicitud.current?.abort(), []);
+
+  useEffect(() => {
+    if (!limite) return;
+    const reloj = window.setInterval(() => {
+      const segundos = Math.max(0, Math.ceil((limite - Date.now()) / 1000));
+      establecerRestantes(segundos);
+      if (!segundos) window.clearInterval(reloj);
+    }, 250);
+    return () => window.clearInterval(reloj);
+  }, [limite]);
+
+  async function reenviar() {
+    if (enCurso.current || restantes > 0 || !enLinea) return;
+    enCurso.current = true;
+    establecerEnviando(true);
+    establecerMensaje(null);
+    establecerError(null);
+    establecerLimite(Date.now() + 60000);
+    establecerRestantes(60);
+    const controlador = new AbortController();
+    solicitud.current = controlador;
+    try {
+      const respuesta = await fetch('/api/auth/reenviar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: correo }), signal: controlador.signal,
+      });
+      const datos: unknown = await respuesta.json().catch(() => null);
+      if (controlador.signal.aborted) return;
+      if (!respuesta.ok) {
+        establecerError(typeof datos === 'object' && datos !== null && 'error' in datos && typeof datos.error === 'string'
+          ? datos.error : 'No se pudo reenviar el correo. Intenta de nuevo.');
+        return;
+      }
+      if (typeof datos !== 'object' || datos === null || !('mensaje' in datos) || typeof datos.mensaje !== 'string') {
+        throw new Error('No se pudo leer la respuesta del reenvío. Revisa tu correo antes de volver a intentarlo.');
+      }
+      establecerMensaje(datos.mensaje);
+    } catch (fallo) {
+      if (!controlador.signal.aborted) establecerError(mensajeError(fallo, 'No se pudo reenviar el correo. Intenta de nuevo.'));
+    } finally {
+      enCurso.current = false;
+      if (!controlador.signal.aborted) establecerEnviando(false);
+    }
+  }
+
+  return <div className="mt-3 space-y-2 text-sm leading-6 text-[#647168]">
+    <button type="button" onClick={() => void reenviar()} disabled={enviando || restantes > 0 || !enLinea}
+      aria-busy={enviando}
+      className="min-h-11 rounded-lg px-2 font-semibold text-[#35695D] underline underline-offset-4 hover:text-[#2D5C51] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+      <span aria-live="polite" aria-atomic="true">{restantes > 0 ? `Reenviar en ${restantes} s` : enviando ? 'Reenviando…' : 'Reenviar correo'}</span>
+    </button>
+    <NecesitasInternet />
+    <p role="status" aria-live="polite" aria-atomic="true">{mensaje}</p>
+    {error && <p role="alert">{error}</p>}
+  </div>;
 }
