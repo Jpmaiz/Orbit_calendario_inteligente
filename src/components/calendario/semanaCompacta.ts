@@ -27,7 +27,7 @@ function aMinutos(hora: string) {
 }
 
 /** Clases, eventos y estudio del día en minutos; las tareas van aparte (arriba, como entregas). */
-export function itemsDelDia(bloques: BloqueSemana[], fecha: string, sesiones: SesionAgenda[] = []): ItemDia[] {
+export function itemsDelDia(bloques: BloqueSemana[], fecha: string, sesiones: SesionAgenda[] = [], textoSinClase = 'Sin clase'): ItemDia[] {
   const cero = inicioDiaBolivia(fecha).getTime(), fin = inicioDiaBolivia(sumarDias(fecha, 1)).getTime();
   const enDia = (d: Date) => Math.round((Math.max(cero, Math.min(fin, d.getTime())) - cero) / 60000);
   return bloques.flatMap((b): ItemDia[] => {
@@ -36,7 +36,7 @@ export function itemsDelDia(bloques: BloqueSemana[], fecha: string, sesiones: Se
       const ubicacion = sesion?.ubicacion ?? b.datos.ubicacion;
       return [{
         clave: b.id, tipo: 'clase', ini: aMinutos(b.datos.horaInicio), fin: aMinutos(b.datos.horaFin), titulo: b.datos.titulo,
-        detalle: sesion?.sinClase ? 'Sin clase' : ubicacion, color: b.datos.materia?.color ?? COLOR.clase, tareaId: null,
+        detalle: sesion?.sinClase ? textoSinClase : ubicacion, color: b.datos.materia?.color ?? COLOR.clase, tareaId: null,
         clase: {
           id: b.datos.id, horaInicio: b.datos.horaInicio, horaFin: b.datos.horaFin, ubicacion,
           sinClase: !!sesion?.sinClase, conNotas: b.datos.conNotas || !!sesion?.conNotas,

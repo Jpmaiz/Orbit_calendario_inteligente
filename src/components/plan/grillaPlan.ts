@@ -49,7 +49,7 @@ function aMinuto(hora: string): number {
 }
 
 /** Clases, eventos y bloques de OTRAS actividades de ese día (los de esta tarea se editan aparte). */
-export function ocupadosDelDia(agenda: AgendaDia, dia: string, tareaId: string): Ocupado[] {
+export function ocupadosDelDia(agenda: AgendaDia, dia: string, tareaId: string, estudio = 'Estudio'): Ocupado[] {
   const h = horarioDelDia(agenda, new Date(dia + 'T12:00:00-04:00'));
   const cero = new Date(dia + 'T00:00:00-04:00').getTime();
   const enDia = (i: Date, f: Date): Tramo => [Math.max(0, (i.getTime() - cero) / 60000), Math.min(1440, (f.getTime() - cero) / 60000)];
@@ -64,14 +64,14 @@ export function ocupadosDelDia(agenda: AgendaDia, dia: string, tareaId: string):
     }),
     ...h.bloques.filter((b) => b.tarea.id !== tareaId).map((b) => {
       const [a, f] = enDia(b.inicio, b.fin);
-      return { a, b: f, etiqueta: 'Estudio · ' + b.tarea.titulo, titulo: 'Estudio de ' + b.tarea.titulo };
+      return { a, b: f, etiqueta: estudio + ' · ' + b.tarea.titulo, titulo: estudio + ' de ' + b.tarea.titulo };
     }),
   ];
   return ocupados.filter((o) => o.b > o.a).sort((x, y) => x.a - y.a);
 }
 
 /** Días desde hoy hasta la fecha de la tarea (máx. 62). Hoy empieza en el cuarto de hora actual. */
-export function armarDias(fechaLimite: string, horaDefinida: boolean, agenda: AgendaDia | null, tareaId: string, ahora: Date): DiaPlan[] {
+export function armarDias(fechaLimite: string, horaDefinida: boolean, agenda: AgendaDia | null, tareaId: string, ahora: Date, estudio = 'Estudio'): DiaPlan[] {
   const hoy = diaEnBolivia(ahora);
   const limite = new Date(fechaLimite);
   const ultimo = diaEnBolivia(limite);
@@ -82,7 +82,7 @@ export function armarDias(fechaLimite: string, horaDefinida: boolean, agenda: Ag
     const hasta = dia === ultimo && horaDefinida ? minutoBolivia(limite) : H1;
     dias.push({
       dia, desde: Math.min(Math.max(desde, H0), H1), hasta: Math.min(Math.max(hasta, H0), H1),
-      ocupados: agenda ? ocupadosDelDia(agenda, dia, tareaId) : [],
+      ocupados: agenda ? ocupadosDelDia(agenda, dia, tareaId, estudio) : [],
     });
   }
   return dias;

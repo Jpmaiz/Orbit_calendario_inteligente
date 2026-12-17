@@ -5,7 +5,6 @@ import type { Estimado } from '@/tipos/tarea';
 import { leerEstimado } from '../estimacion/estimacionFrontend';
 
 export const tiposTarea = ['examen', 'tarea', 'entrega', 'proyecto', 'exposicion'] as const;
-export const nombresTipo: Record<string, string> = { examen: 'Examen', tarea: 'Tarea', entrega: 'Entrega', proyecto: 'Proyecto', exposicion: 'Exposición' };
 export const CATEGORIAS_NOTA = ['llevar', 'temas', 'bibliografia', 'duracion', 'otros'] as const;
 export type CategoriaNota = (typeof CATEGORIAS_NOTA)[number];
 export type Nota = { categoria: CategoriaNota; texto: string };
@@ -394,15 +393,16 @@ function finDe(i: ItemRevision): string | null {
   }
   return i.horaFin ? fechaElegidaISO((i.fechaFin || i.fecha) + 'T' + i.horaFin) : null;
 }
-export function problemasItem(i: ItemRevision): string[] {
+/** palabras: según el modo (D30); por defecto, las de estudiante. */
+export function problemasItem(i: ItemRevision, palabras = { unaMateria: 'una materia', clase: 'clase' }): string[] {
   if (i.excluido) return [];
   const problemas: string[] = [];
   if (!i.titulo.trim() || i.titulo.trim().length > 200) problemas.push('El título debe tener entre 1 y 200 caracteres.');
-  if (i.materia.accion === 'crear' && (!i.materia.nombre.trim() || i.materia.nombre.trim().length > 100)) problemas.push('Indica el nombre de la materia (máximo 100 caracteres).');
-  if (i.materia.accion === 'vincular' && !i.materia.materiaId) problemas.push('Elige una materia.');
+  if (i.materia.accion === 'crear' && (!i.materia.nombre.trim() || i.materia.nombre.trim().length > 100)) problemas.push('Indica el nombre (máximo 100 caracteres).');
+  if (i.materia.accion === 'vincular' && !i.materia.materiaId) problemas.push(`Elige ${palabras.unaMateria}.`);
   if (i.clase === 'evento_fijo') {
-    if (!i.diasSemana.length || i.diasSemana.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) problemas.push('Elige los días de clase.');
-    if (!esHora(i.hora) || !esHora(i.horaFin) || i.horaFin <= i.hora) problemas.push('Indica un horario de clase válido, con fin posterior al inicio.');
+    if (!i.diasSemana.length || i.diasSemana.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) problemas.push(`Elige los días de ${palabras.clase}.`);
+    if (!esHora(i.hora) || !esHora(i.horaFin) || i.horaFin <= i.hora) problemas.push('Indica un horario válido, con fin posterior al inicio.');
     if (i.vigenciaDesde || i.vigenciaHasta) {
       const desde = fechaElegidaISO(i.vigenciaDesde + 'T00:00');
       const hasta = fechaElegidaISO(i.vigenciaHasta + 'T23:59');
@@ -412,13 +412,13 @@ export function problemasItem(i: ItemRevision): string[] {
     if (!i.fecha || !inicioDe(i)) problemas.push('¿Para cuándo es? Indica una fecha válida.');
     if (!i.fechaElegida) problemas.push('Elige una de las fechas propuestas o indica otra fecha.');
     if (i.horaDefinida && !esHora(i.hora)) problemas.push('Indica una hora válida.');
-    if (!i.propuestaResuelta) problemas.push(propuestaHora(i) ? 'Responde si es en horario de clase.' : 'Elige la hora o marca «Hora por definir».');
+    if (!i.propuestaResuelta) problemas.push(propuestaHora(i) ? `Responde si es en horario de ${palabras.clase}.` : 'Elige la hora o marca «Hora por definir».');
     if (i.clase === 'evento') {
       if (!i.horaDefinida || !esHora(i.hora)) problemas.push('Confirma la hora del evento.');
       if (i.horaFin && (!finDe(i) || !inicioDe(i) || new Date(finDe(i)!) <= new Date(inicioDe(i)!))) problemas.push('El fin del evento debe ser posterior al inicio.');
       if (i.fechaFin && i.fechaFin !== i.fecha && !i.horaFin) problemas.push('Indica la hora de fin del evento o deja su fecha de fin vacía.');
     } else {
-      if (!(tiposTarea as readonly string[]).includes(i.tipo)) problemas.push('Elige un tipo de tarea válido.');
+      if (!(tiposTarea as readonly string[]).includes(i.tipo)) problemas.push('Elige un tipo válido.');
       if (i.original.duplicado && i.decisionDuplicado === 'pendiente') problemas.push('Decide si es la actividad existente o una nueva.');
     }
   }
@@ -454,7 +454,7 @@ export function construirConfirmacion(interpretacionId: string, items: ItemRevis
   items = sincronizarFechasVinculadas(items);
   const incluidos = items.filter((i) => !i.excluido);
   if (!incluidos.length || incluidos.length > 20) throw new Error('Incluye entre 1 y 20 actividades para confirmar.');
-  const errores = [...incluidos.flatMap(problemasItem), ...problemasVinculos(items)];
+  const errores = [...incluidos.flatMap((i) => problemasItem(i)), ...problemasVinculos(items)];
   if (errores.length) throw new Error(errores.join('\n'));
   return {
     interpretacionId, fueCorregida,

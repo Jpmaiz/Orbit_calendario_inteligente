@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import PanelPlanEstudio from '../plan/PanelPlanEstudio';
 import type { AgendaDia } from './agendaDia';
@@ -33,12 +34,13 @@ function Latido({ color }: { color: string }) {
 
 /** "Hoy": tus clases, eventos, estudio y entregas del día en una línea de tiempo. Toca una para ver el detalle. */
 export default function LineaHoy({ agenda }: { agenda: AgendaDia }) {
+  const { vocabulario: v, f } = useVocabulario();
   const id = useId();
   const ahora = useAhora();
   const [abierto, establecerAbierto] = useState<string | null>(null);
   const [verPasadas, establecerVerPasadas] = useState(false);
   const [plan, establecerPlan] = useState<{ id: string; titulo: string; horaDefinida: boolean } | null>(null);
-  const linea = construirLinea(agenda, ahora, verPasadas);
+  const linea = construirLinea(agenda, ahora, verPasadas, { clase: v.clase, estudio: f.Estudio, sinClase: f.sinClase, materia: v.materia });
   const diaHoy = diaEnBolivia(ahora);
   const m = minutoBolivia(ahora);
   const resumen = linea.restantes === 0 ? 'nada más' : linea.restantes === 1 ? 'queda 1' : 'quedan ' + linea.restantes;
@@ -51,7 +53,7 @@ export default function LineaHoy({ agenda }: { agenda: AgendaDia }) {
     const esAbierto = abierto === item.clave;
     const relleno = actual && item.fin !== null ? Math.round(((m - item.ini) / (item.fin - item.ini)) * 100) : 0;
     const accion = item.tarea && !pasado
-      ? item.tipo === 'estudio' ? 'Ver plan de estudio' : 'Planificar estudio' : null;
+      ? item.tipo === 'estudio' ? f.verPlan : f.planificar : null;
     return <li key={item.clave} className="orbit-dia-sube group flex gap-3" style={retraso(i)}>
       <div className="w-[46px] shrink-0 pt-1.5 text-right tabular-nums">
         <p className="text-sm font-semibold" style={{ color: actual ? fuerte(color) : pasado ? '#9AA59D' : '#263D34' }}>{hhmm(item.ini)}</p>
@@ -120,7 +122,7 @@ export default function LineaHoy({ agenda }: { agenda: AgendaDia }) {
         {!linea.vacio && <span className="text-sm text-[#647168]">{resumen}</span>}
       </div>
 
-      {linea.vacio && <p className="text-sm text-[#647168]">Hoy no tienes clases, eventos ni estudio planificado.</p>}
+      {linea.vacio && <p className="text-sm text-[#647168]">Hoy no tienes {v.clases.toLowerCase()}, eventos ni {f.estudio} planificado.</p>}
 
       {linea.pasadas.length > 0 && <button type="button" aria-expanded={verPasadas} onClick={() => establecerVerPasadas(!verPasadas)}
         className={'orbit-dia-sube -mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-2xl px-2 text-left text-[#647168] transition-colors hover:bg-[#EEF1EA] ' + foco} style={retraso(1)}>

@@ -233,7 +233,9 @@ lo que se salta conserva lo que había. Sin texto libre (D23). Devuelve "Entend�
 
 ### D30. Orbit para profesionales (17/12)
 **Qué:** la misma app con `usuarios.modo = 'profesional'`. Cambia el vocabulario (Materia → Proyecto, Tarea → Pendiente, Examen →
-Plazo, Clase → Compromiso fijo; `src/lib/usuarios/modo.ts`) y muestra funciones de más. Los datos no cambian: se puede volver atrás.
+Fecha importante, Clase → Compromiso fijo; `src/lib/usuarios/modo.ts`) y muestra funciones de más. Los datos no cambian: se puede
+volver atrás. Revisión de palabras (docs/vocabulario-profesional.md): como Materia pasa a "Proyecto", el tipo de actividad "proyecto"
+se llama "Trabajo largo" (no hay dos "Proyecto"); "Plazo" no sirve para Examen porque tiene hora y duración (es una cita).
 **Funciones nuevas:** (1) plazos en días hábiles (`src/lib/plazos/`): cuenta desde el día siguiente, salta sábados, domingos y feriados
 de Bolivia (Cochabamba opcional), y avisa si pasa la última fecha con feriados cargados; (2) horas de la semana por materia o proyecto
 (`src/lib/plan/horas.ts`), sumando los bloques del plan, con CSV para Excel en español.
@@ -249,4 +251,13 @@ a diferencia del enlace con `code` (PKCE), que solo sirve en el mismo navegador.
 la cuenta. Errores de Supabase traducidos (`src/lib/usuarios/auth.ts`). Requiere SMTP propio: el de Supabase solo envía 2 correos por
 hora y solo a miembros del equipo.
 **Fuera de esta entrega:** verificación en dos pasos (TOTP de Supabase), para no arriesgar el inicio de sesión de la demo.
+
+### D32. "Tu semana": resumen con sugerencias, dentro de la app (17/12)
+**Qué:** de hoy al domingo (el domingo, la semana que viene): qué vence, cuántas horas faltan planificar, cuánto tiempo libre real queda
+(huecos sin clases, eventos ni bloques, recortados al tope de "Mi ritmo" menos lo ya planificado) y las horas de la semana pasada.
+**Sugerencias por reglas, sin IA** (`src/lib/resumen/semana.ts`), hasta 4 y cada una con su acción: planificar lo que vence sin plan
+o con plan incompleto; avisar si el tiempo no alcanza o va justo; adelantar lo grande si la semana que viene es pesada; usar el día
+más libre; subir el horario si no hay; agregar si no hay nada. Cada sugerencia se puede explicar con números.
+**Dónde:** en la app (arriba de "Semana"; en "Tu día" el lunes y el domingo), no como aviso push: se lee cuando el usuario organiza.
+**Código:** `src/lib/resumen/`, `src/app/api/resumen/semana/route.ts`; pruebas en `scripts/probar-resumen.ts`.
 

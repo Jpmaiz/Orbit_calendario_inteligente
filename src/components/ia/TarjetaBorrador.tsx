@@ -1,12 +1,13 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useId, useState } from 'react';
 import ChipEstimacion from '../estimacion/ChipEstimacion';
 import CalendarioFecha, { textoFecha } from './CalendarioFecha';
 import GrupoHora from './GrupoHora';
 import NotasBorrador from './NotasBorrador';
 import {
-  diaISO, diasClaseDe, nombresTipo, problemasItem, propuestaHora, referenciaDuplicado, tiposTarea,
+  diaISO, diasClaseDe, problemasItem, propuestaHora, referenciaDuplicado, tiposTarea,
   type ItemRevision, type MateriaElegida, type MateriaUsuario,
 } from './borradorCaptura';
 
@@ -40,6 +41,7 @@ export default function TarjetaBorrador({ item, indice, total, materias, cambiar
   item: ItemRevision; indice: number; total?: number; materias: MateriaUsuario[];
   cambiar: (cambios: Partial<ItemRevision>) => void;
 }) {
+  const { vocabulario: v, f, tipo: nombreTipo } = useVocabulario();
   const id = useId();
   const [editandoMateria, establecerEditandoMateria] = useState(false);
   const [materiaConfirmada, establecerMateriaConfirmada] = useState(false);
@@ -50,14 +52,14 @@ export default function TarjetaBorrador({ item, indice, total, materias, cambiar
   const propuestaMateria = original.materiaPropuesta;
   const existente = referenciaDuplicado(item);
   const nombreExistente = existente?.clase === 'tarea' ? original.duplicado?.tarea?.titulo : original.duplicado?.evento?.titulo;
-  const problemas = problemasItem(item);
+  const problemas = problemasItem(item, { unaMateria: f.unaMateria, clase: v.clase.toLowerCase() });
   const elegida = item.materia;
   const materiaVinculada = elegida.accion === 'vincular'
     ? materias.find((m) => m.id === elegida.materiaId)?.nombre
-      ?? (propuestaMateria.accion === 'vincular' && propuestaMateria.materiaId === elegida.materiaId ? propuestaMateria.nombre : 'Materia seleccionada')
+      ?? (propuestaMateria.accion === 'vincular' && propuestaMateria.materiaId === elegida.materiaId ? propuestaMateria.nombre : f.materiaSeleccionada)
     : '';
   const nombreMateria = elegida.accion === 'vincular' ? materiaVinculada
-    : elegida.accion === 'crear' ? elegida.nombre.trim() || 'Materia nueva' : 'Sin materia';
+    : elegida.accion === 'crear' ? elegida.nombre.trim() || f.materiaNueva : f.sinMateria;
   const alternativas = propuestaMateria.accion === 'vincular' ? propuestaMateria.alternativas : [];
   const listaMaterias = [...materias];
   if (propuestaMateria.accion === 'vincular' && !listaMaterias.some((m) => m.id === propuestaMateria.materiaId)) {
@@ -98,7 +100,7 @@ export default function TarjetaBorrador({ item, indice, total, materias, cambiar
   }
 
   const resumenNotas = item.notas.length === 0 ? 'sin notas' : item.notas.length === 1 ? '1 nota' : item.notas.length + ' notas';
-  const resumenDetalles = esTarea ? (tipoListo ? nombresTipo[item.tipo] ?? 'Tarea' : 'Falta el tipo') + ' · ' + resumenNotas
+  const resumenDetalles = esTarea ? (tipoListo ? (item.tipo ? nombreTipo(item.tipo) : v.tarea) : 'Falta el tipo') + ' · ' + resumenNotas
     : resumenNotas.charAt(0).toUpperCase() + resumenNotas.slice(1);
   const tipoMismoQueIA = original.clase === 'tarea' && item.tipo === original.tipo;
 
@@ -135,35 +137,35 @@ export default function TarjetaBorrador({ item, indice, total, materias, cambiar
 
         {/* ── Materia ── */}
         <section aria-labelledby={id + '-materia'} className="space-y-1">
-          <h4 id={id + '-materia'} className={etiquetaCampo}>Materia</h4>
+          <h4 id={id + '-materia'} className={etiquetaCampo}>{v.materia}</h4>
           <div className="flex min-w-0 items-center gap-0.5">
             <p className="min-w-0 text-[15px] font-medium text-[#263D34]">{nombreMateria}</p>
-            <button type="button" aria-label="Cambiar materia" aria-expanded={editandoMateria} onClick={() => establecerEditandoMateria(!editandoMateria)}
+            <button type="button" aria-label={'Cambiar ' + v.materia.toLowerCase()} aria-expanded={editandoMateria} onClick={() => establecerEditandoMateria(!editandoMateria)}
               className={'-my-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-[10px] transition-colors ' + foco + ' '
                 + (editandoMateria ? 'bg-[#EEF4F0] text-[#35695D]' : 'text-[#647168] hover:bg-[#F1F5F0]')}>
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /><path d="m14.5 5.5 3 3" /></svg>
             </button>
           </div>
           {preguntarMateria && <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-[#916820]">
-            <span>¿Es esta materia?</span>
+            <span>¿Es {f.estaMateria}?</span>
             <button type="button" onClick={() => establecerMateriaConfirmada(true)} className={'min-h-11 rounded-lg px-2 font-semibold text-[#35695D] hover:bg-[#F1F5F0] ' + foco}>Sí</button>
             <button type="button" onClick={() => establecerEditandoMateria(true)} className={'min-h-11 rounded-lg px-2 font-semibold text-[#35695D] hover:bg-[#F1F5F0] ' + foco}>Cambiar</button>
           </div>}
           {elegida.accion === 'crear' && propuestaMateria.accion === 'preguntar_nombre' && <p className="text-[13px] text-[#916820]">¿Cómo se llama la materia {propuestaMateria.codigo}?</p>}
           {elegida.accion === 'crear' && <div className="grid min-w-0 gap-3 pt-1 sm:grid-cols-2">
-            <Campo etiqueta="Nombre de la materia nueva" valor={elegida.nombre} maxLength={100}
+            <Campo etiqueta={f.nombreMateriaNueva} valor={elegida.nombre} maxLength={100}
               cambiar={(nombre) => cambiar({ materia: { ...elegida, nombre } })} />
             <Campo etiqueta="Código (opcional)" valor={elegida.codigo ?? ''} maxLength={30}
               cambiar={(codigo) => cambiar({ materia: { ...elegida, codigo: codigo || null } })} />
           </div>}
-          {editandoMateria && <div role="group" aria-label="Elegir materia" className="orbit-aparece flex flex-wrap gap-2 pt-1">
+          {editandoMateria && <div role="group" aria-label={'Elegir ' + v.materia.toLowerCase()} className="orbit-aparece flex flex-wrap gap-2 pt-1">
             {listaMaterias.map((m) => {
               const sel = elegida.accion === 'vincular' && elegida.materiaId === m.id;
               return <button type="button" key={m.id} aria-pressed={sel} className={chip(sel)} onClick={() => elegirMateria({ accion: 'vincular', materiaId: m.id })}>{m.nombre}</button>;
             })}
-            <button type="button" aria-pressed={elegida.accion === 'ninguna'} className={chip(elegida.accion === 'ninguna')} onClick={() => elegirMateria({ accion: 'ninguna' })}>Sin materia</button>
+            <button type="button" aria-pressed={elegida.accion === 'ninguna'} className={chip(elegida.accion === 'ninguna')} onClick={() => elegirMateria({ accion: 'ninguna' })}>{f.sinMateria}</button>
             <button type="button" aria-pressed={elegida.accion === 'crear'} className={chip(elegida.accion === 'crear')}
-              onClick={() => elegirMateria(elegida.accion === 'crear' ? elegida : { accion: 'crear', nombre: '', codigo: null })}>+ Materia nueva</button>
+              onClick={() => elegirMateria(elegida.accion === 'crear' ? elegida : { accion: 'crear', nombre: '', codigo: null })}>+ {f.materiaNueva}</button>
           </div>}
         </section>
 
@@ -224,7 +226,7 @@ export default function TarjetaBorrador({ item, indice, total, materias, cambiar
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
               <p className="flex-1 text-sm font-semibold tabular-nums">
                 {item.hora}{esEvento && item.horaFin ? ' – ' + item.horaFin : propuesta && propuesta.inicio === item.hora ? ' – ' + propuesta.fin : ''}
-                <span className="font-normal"> · hora de clase</span>
+                <span className="font-normal"> · hora de {v.clase.toLowerCase()}</span>
               </p>
               <button type="button" onClick={() => cambiar({ horaDeClase: false })}
                 className={'min-h-11 rounded-lg px-2.5 text-[13px] font-semibold text-[#1F5D50] underline underline-offset-[3px] ' + foco}>Cambiar</button>
@@ -243,7 +245,7 @@ export default function TarjetaBorrador({ item, indice, total, materias, cambiar
             </section>}
         </> : <>
           <fieldset className="min-w-0">
-            <legend className="mb-2 text-xs font-semibold">Días de clase</legend>
+            <legend className="mb-2 text-xs font-semibold">Días de {v.clase.toLowerCase()}</legend>
             <div className="flex flex-wrap gap-2">
               {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((nombre, dia) => <label key={nombre} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-white px-2 text-xs">
                 <input type="checkbox" className="h-4 w-4 accent-[#35695D]" checked={item.diasSemana.includes(dia + 1)}
@@ -286,18 +288,18 @@ export default function TarjetaBorrador({ item, indice, total, materias, cambiar
               </div>
               <div className="flex flex-wrap gap-2">
                 {tiposTarea.map((tipo) => <button type="button" key={tipo} aria-pressed={false} className={chip(false)}
-                  onClick={() => cambiar({ tipo, tipoElegido: true })}>{nombresTipo[tipo]}</button>)}
+                  onClick={() => cambiar({ tipo, tipoElegido: true })}>{nombreTipo(tipo)}</button>)}
               </div>
             </section> : <div className="space-y-1.5">
               <button type="button" aria-expanded={tipoAbierto} onClick={() => establecerTipoAbierto(!tipoAbierto)}
                 className={'-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2.5 rounded-[10px] px-2 text-left text-[#263D34] transition-colors hover:bg-[#F1F5F0] ' + foco}>
                 <span className="w-10 text-xs font-medium text-[#647168]">Tipo</span>
-                <span className="flex-1 text-sm font-medium">{nombresTipo[item.tipo] ?? 'Tarea'}</span>
+                <span className="flex-1 text-sm font-medium">{item.tipo ? nombreTipo(item.tipo) : v.tarea}</span>
                 <Flecha abierto={tipoAbierto} />
               </button>
               {tipoAbierto && <div role="group" aria-label="Tipo" className="orbit-aparece flex flex-wrap gap-2">
                 {tiposTarea.map((tipo) => <button type="button" key={tipo} aria-pressed={item.tipo === tipo} className={chip(item.tipo === tipo)}
-                  onClick={() => { cambiar({ tipo, tipoElegido: true }); establecerTipoAbierto(false); }}>{nombresTipo[tipo]}</button>)}
+                  onClick={() => { cambiar({ tipo, tipoElegido: true }); establecerTipoAbierto(false); }}>{nombreTipo(tipo)}</button>)}
               </div>}
             </div>)}
 

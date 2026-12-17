@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import Link from 'next/link';
 import { useState, type CSSProperties } from 'react';
 import { formatearHoras } from '../estimacion/estimacionFrontend';
@@ -22,6 +23,7 @@ function sector(i: number, n: number, largo: number) {
 
 /** «Tu semestre a la vista»: las próximas semanas en una rueda; la más cargada brilla en ámbar. */
 export default function RuedaSemestre({ semestre }: { semestre: Semestre }) {
+  const { vocabulario: v } = useVocabulario();
   const { semanas, semanaPesada } = semestre;
   const indicePesada = semanaPesada ? semanas.findIndex((s) => s.desde === semanaPesada.desde) : -1;
   const [elegida, establecerElegida] = useState(indicePesada >= 0 ? indicePesada : 0);
@@ -33,7 +35,7 @@ export default function RuedaSemestre({ semestre }: { semestre: Semestre }) {
   return <section aria-labelledby="perfil-semestre" className="orbit-aparece col-span-2 flex flex-col gap-3.5 overflow-hidden rounded-[28px] p-[18px] text-[#F1F6F1]"
     style={{ ...paso(1), background: 'radial-gradient(circle at 50% 38%, #2F6656 0, #1F4A40 58%, #183D35 100%)' }}>
     <div className="flex items-baseline justify-between gap-2">
-      <h2 id="perfil-semestre" className="text-base font-bold">Tu semestre a la vista</h2>
+      <h2 id="perfil-semestre" className="text-base font-bold">{v.vistaPeriodo}</h2>
       <span className="text-xs text-[#A9C4B7]">próximas {semanas.length} semanas</span>
     </div>
 

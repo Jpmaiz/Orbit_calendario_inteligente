@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useId, useState } from 'react';
 import { diaEnBolivia } from '../calendario/organizarTareasDia';
 
@@ -39,6 +40,7 @@ export default function CalendarioFecha({ etiqueta, valor, cambiar, vacio = 'Ele
   /** Días con clase de la materia (1 = lun … 7 = dom): se marcan con un punto. */
   diasClase?: number[]; materia?: string;
 }) {
+  const { vocabulario: voc } = useVocabulario();
   const id = useId();
   const hoy = diaEnBolivia(new Date());
   const [abierto, establecerAbierto] = useState(false);
@@ -98,7 +100,7 @@ export default function CalendarioFecha({ etiqueta, valor, cambiar, vacio = 'Ele
             const elegido = v === valor, esHoy = v === hoy, pasado = !permitirPasado && v < hoy;
             const conClase = !pasado && diasClase.includes(((new Date(vista.y, vista.m, dia).getDay() + 6) % 7) + 1);
             return <button type="button" key={v} disabled={pasado} aria-pressed={elegido}
-              aria-label={textoFecha(v) + (esHoy ? ', hoy' : '') + (conClase ? ', hay clase' : '')}
+              aria-label={textoFecha(v) + (esHoy ? ', hoy' : '') + (conClase ? ', hay ' + voc.clase.toLowerCase() : '')}
               onClick={() => elegir(v)}
               className={'relative h-11 rounded-xl text-sm tabular-nums transition-colors ' + foco + ' ' + (elegido ? 'bg-[#35695D] font-semibold text-white'
                 : pasado ? 'cursor-default text-[#A9B2AB]'

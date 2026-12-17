@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { leerAgenda, type AgendaDia } from '../calendario/agendaDia';
 import { diaEnBolivia, sumarDias } from '../calendario/organizarTareasDia';
@@ -21,7 +22,6 @@ const formatoSemana = new Intl.DateTimeFormat('es-BO', { timeZone: zona, weekday
 const formatoFecha = new Intl.DateTimeFormat('es-BO', { timeZone: zona, day: 'numeric', month: 'short' });
 const formatoLimite = new Intl.DateTimeFormat('es-BO', { timeZone: zona, weekday: 'long', day: 'numeric' });
 const formatoHora = new Intl.DateTimeFormat('es-BO', { timeZone: zona, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const nombresTipo: Record<string, string> = { examen: 'Examen', entrega: 'Entrega', tarea: 'Tarea', proyecto: 'Proyecto', exposicion: 'Exposición' };
 const rayado = 'repeating-linear-gradient(135deg, rgba(220,225,216,.9) 0 2px, rgba(246,247,243,.9) 2px 9px)';
 const sinPunto = (t: string) => t.replace(/\./g, '');
 const pos = (a: number, b: number) => ({ top: (Math.max(a, H0) - H0) * PXM, height: Math.max(0, (Math.min(b, H1) - Math.max(a, H0)) * PXM - 3) });
@@ -37,6 +37,7 @@ type Arrastre = { clave: string; borde: 'ini' | 'fin'; y0: number; v0: number };
 export default function PanelPlanEstudio({ tareaId, titulo, horaDefinida = true, onCerrar }: {
   tareaId: string; titulo: string; horaDefinida?: boolean; onCerrar: () => void;
 }) {
+  const { vocabulario: v, f, tipo } = useVocabulario();
   const dialogo = useRef<HTMLDialogElement>(null);
   const solicitud = useRef(false);
   const montado = useRef(true);
@@ -85,7 +86,7 @@ export default function PanelPlanEstudio({ tareaId, titulo, horaDefinida = true,
           }
         }
         if (abort.signal.aborted) return;
-        const nuevos = armarDias(plan.tarea.fechaLimite, horaDefinida, agenda, tareaId, ahora);
+        const nuevos = armarDias(plan.tarea.fechaLimite, horaDefinida, agenda, tareaId, ahora, f.Estudio);
         // Con plan guardado se edita ese; si no, la sugerencia de Orbit viene precargada.
         const base = plan.guardado.length
           ? plan.guardado
@@ -104,7 +105,7 @@ export default function PanelPlanEstudio({ tareaId, titulo, horaDefinida = true,
     }
     void cargar();
     return () => abort.abort();
-  }, [tareaId, horaDefinida]);
+  }, [tareaId, horaDefinida, f.Estudio]);
 
   function editar(siguientes: BloqueEditable[], mensaje?: { texto: string; ok?: boolean } | null) {
     setBloques(siguientes);
@@ -117,7 +118,7 @@ export default function PanelPlanEstudio({ tareaId, titulo, horaDefinida = true,
     // Con teclado (detail 0) empieza al inicio del hueco; con el dedo, donde se tocó.
     const minuto = e.detail === 0 ? tramo[0] : tramo[0] + (e.clientY - e.currentTarget.getBoundingClientRect().top) / PXM;
     const nuevo = crearEn(tramo, minuto);
-    if (!nuevo) { setPista({ texto: 'Ese hueco es muy corto para estudiar (menos de 30 min).' }); return; }
+    if (!nuevo) { setPista({ texto: `Ese hueco es muy corto para ${v.estudiar.toLowerCase()} (menos de 30 min).` }); return; }
     const clave = 'b' + contador.current++;
     editar([...bloques, { clave, dia: indice, ini: nuevo[0], fin: nuevo[1], tipo: 'estudio', origen: 'usuario', enCurso: false, idGuardado: null }],
       { texto: `Sumaste ${duracion(nuevo[1] - nuevo[0])}. Arrastra los bordes para ajustar.`, ok: true });
@@ -169,7 +170,7 @@ export default function PanelPlanEstudio({ tareaId, titulo, horaDefinida = true,
         await eliminarPlan(tareaId);
         if (!montado.current) return;
         setDatos({ ...datos, guardado: [], conflictos: [] });
-        setPista({ texto: 'Quitaste el plan. La tarea se conserva.' });
+        setPista({ texto: `Quitaste el plan. ${f.LaTarea} se conserva.` });
       }
       setSucio(false);
       setSel(null);
@@ -199,7 +200,7 @@ export default function PanelPlanEstudio({ tareaId, titulo, horaDefinida = true,
   const textoBoton = accion === 'guardar' ? 'Guardando…' : accion === 'quitar' ? 'Quitando…'
     : quitaPlan ? 'Quitar plan' : !sucio && guardadoFuturo ? 'Plan guardado' : 'Guardar plan';
   const limite = datos ? new Date(datos.tarea.fechaLimite) : null;
-  const meta = datos && limite ? (nombresTipo[datos.tarea.tipo] ?? 'Fecha') + ' · ' + formatoLimite.format(limite) + (horaDefinida ? ' · ' + formatoHora.format(limite) : '') : '';
+  const meta = datos && limite ? (datos.tarea.tipo ? tipo(datos.tarea.tipo) : 'Fecha') + ' · ' + formatoLimite.format(limite) + (horaDefinida ? ' · ' + formatoHora.format(limite) : '') : '';
   const primerConflicto = conflictos.size ? [...conflictos.values()][0] : null;
   const pistaVisible = primerConflicto
     ? { texto: primerConflicto + '. Muévelo o quítalo para poder guardar.', error: true }
@@ -220,7 +221,7 @@ export default function PanelPlanEstudio({ tareaId, titulo, horaDefinida = true,
     <div className="space-y-3.5" aria-busy={ocupada}>
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h2 id={tituloId} className="text-[21px] font-semibold leading-tight">Planificar estudio</h2>
+          <h2 id={tituloId} className="text-[21px] font-semibold leading-tight">{f.planificar}</h2>
           <p className="break-words text-sm">{datos?.tarea.titulo ?? titulo}</p>
           {meta && <p className="text-[13px] text-[#647168] first-letter:uppercase">{meta}</p>}
         </div>
@@ -278,10 +279,10 @@ export default function PanelPlanEstudio({ tareaId, titulo, horaDefinida = true,
                   {libres(dias, bloques, indice).filter(([a, b]) => b - a >= MIN_BLOQUE).map((tramo) => {
                     const corto = tramo[1] - tramo[0] < 60;
                     return <button type="button" key={tramo[0]} disabled={ocupada} onClick={(e) => tocarHueco(indice, tramo, e)}
-                      aria-label={`Sumar estudio, ${n.corto} ${n.fecha}, libre de ${hhmm(tramo[0])} a ${hhmm(tramo[1])}`}
+                      aria-label={`${f.sumar}, ${n.corto} ${n.fecha}, libre de ${hhmm(tramo[0])} a ${hhmm(tramo[1])}`}
                       className={'group absolute inset-x-0.5 flex cursor-copy items-center justify-center rounded-lg transition-colors hover:bg-[#F3F8F4] ' + foco} style={pos(tramo[0], tramo[1])}>
                       {corto ? <span className="text-xs text-[#9AA59D]">{duracion(tramo[1] - tramo[0])} libres</span>
-                        : <span className="text-xs font-medium text-[#35695D] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">+ Sumar estudio</span>}
+                        : <span className="text-xs font-medium text-[#35695D] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">+ {f.sumar}</span>}
                     </button>;
                   })}
 
@@ -289,7 +290,7 @@ export default function PanelPlanEstudio({ tareaId, titulo, horaDefinida = true,
                     const orbit = b.origen === 'orbit';
                     const elegido = sel === b.clave;
                     const conflicto = conflictos.get(b.clave);
-                    const etiqueta = b.tipo === 'repaso' ? 'Repaso' : orbit ? 'Orbit sugiere' : 'Estudio';
+                    const etiqueta = b.tipo === 'repaso' ? 'Repaso' : orbit ? 'Orbit sugiere' : f.Estudio;
                     return <div key={b.clave} className={'orbit-aparece absolute inset-x-0.5 rounded-[9px] ' + (orbit
                       ? 'border-[1.5px] border-dashed border-[#6FA08B] bg-[#E3F1E8] text-[#1F5D50]'
                       : 'bg-[#35695D] text-white shadow-[0_2px_8px_rgba(53,105,93,.28)]')
@@ -331,7 +332,7 @@ export default function PanelPlanEstudio({ tareaId, titulo, horaDefinida = true,
           <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[13px] text-[#647168]">
             <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-3.5 rounded-[3px] border-[1.5px] border-dashed border-[#6FA08B] bg-[#E3F1E8]" />Sugerido por Orbit</span>
             <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-3.5 rounded-[3px] bg-[#35695D]" />Tuyo</span>
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-3.5 rounded-[3px] bg-[#ECEFE9]" />Clase o evento</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-3.5 rounded-[3px] bg-[#ECEFE9]" />{v.clase} o evento</span>
             <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-3.5 rounded-[3px]" style={{ background: rayado }} />Ya pasó</span>
           </div>
 
@@ -339,12 +340,12 @@ export default function PanelPlanEstudio({ tareaId, titulo, horaDefinida = true,
           <section aria-label="Tu plan" className="space-y-2.5 border-t border-[#E3E8DE] pt-3">
             <p aria-live="polite" className="flex items-baseline gap-2 text-sm leading-snug text-[#647168]">
               <span aria-hidden="true" className={'h-[7px] w-[7px] shrink-0 -translate-y-px rounded-full ' + (justo ? 'bg-[#82AB95]' : 'bg-[#C5A355]')} />
-              <span><span className="font-semibold text-[#263D34]">{total ? duracion(total) + ' planificadas' : 'Sin estudio todavía'}</span>
+              <span><span className="font-semibold text-[#263D34]">{total ? duracion(total) + ' planificadas' : 'Sin ' + f.estudio + ' todavía'}</span>
                 {' · '}{justo ? `justo lo sugerido (${duracion(necesarios, true)})`
                   : diferencia < 0 ? `te faltarían ${duracion(-diferencia, true)} de lo sugerido` : `${duracion(diferencia, true)} más de lo sugerido`}</span>
             </p>
             <h3 className="text-[13px] font-medium text-[#647168]">Tu plan</h3>
-            {resumen.length === 0 && <p className="text-sm text-[#647168]">Todavía no hay estudio en tu plan. Toca un espacio libre arriba.</p>}
+            {resumen.length === 0 && <p className="text-sm text-[#647168]">Todavía no hay {f.estudio} en tu plan. Toca un espacio libre arriba.</p>}
             <ul className="space-y-2">
               {resumen.map((g) => <li key={g.clave} className="space-y-1">
                 <div className="flex items-baseline justify-between">

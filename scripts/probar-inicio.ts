@@ -8,6 +8,7 @@ import { aplicarRespuestas, PREGUNTAS, recomendarModo, validarRespuestas, type R
 import { RITMO_POR_DEFECTO } from '@/lib/usuarios/ritmo';
 import { AVISOS_POR_DEFECTO } from '@/lib/avisos/preferencias';
 import { funcionesDe, leerModo, VOCABULARIO } from '@/lib/usuarios/modo';
+import { TIPOS } from '@/lib/validacion/tarea';
 import { esFecha, fechaLarga, hoyEn, sumarDiasHabiles } from '@/lib/plazos/habiles';
 import { FERIADOS } from '@/lib/plazos/feriados';
 import { horasACsv, resumirHoras, semanaDe, type BloqueHoras } from '@/lib/plan/horas';
@@ -114,7 +115,7 @@ prueba('Aplicar en modo profesional: las frases usan sus palabras y el primer pa
   assert.equal(a.primerPaso.accion, 'importar_calendario');
   assert.ok(a.resumen.includes('Solo te propondré bloques de enfoque entre las 09:00 y las 19:00.'));
   assert.ok(a.resumen.some((f) => f.startsWith('Cada pendiente tendrá su plan')));
-  assert.ok(a.resumen.some((f) => f.includes('compromisos fijos, plazos y bloques de enfoque')));
+  assert.ok(a.resumen.some((f) => f.includes('compromisos fijos, fechas importantes y bloques de enfoque')));
   const ambos = aplica(valida({ dedicacion: 'ambos' }));
   assert.ok(ambos.otrosPasos.some((p) => p.accion === 'agregar_compromiso'), 'estudia y trabaja: agregar su horario de trabajo');
 });
@@ -127,6 +128,11 @@ prueba('Modo: valor raro = estudiante; mismas palabras en los dos modos; funcion
   assert.equal(leerModo(null), 'estudiante');
   assert.deepEqual(Object.keys(VOCABULARIO.profesional).sort(), Object.keys(VOCABULARIO.estudiante).sort());
   assert.equal(VOCABULARIO.profesional.materia, 'Proyecto');
+  // Cada tipo de actividad tiene nombre en los dos modos, y en profesional ningún tipo se llama igual que el agrupador
+  for (const modo of ['estudiante', 'profesional'] as const) assert.deepEqual(Object.keys(VOCABULARIO[modo].tipos).sort(), [...TIPOS].sort());
+  assert.ok(!(Object.values(VOCABULARIO.profesional.tipos) as string[]).includes(VOCABULARIO.profesional.materia));
+  assert.equal(VOCABULARIO.profesional.tipos.proyecto, 'Trabajo largo');
+  assert.equal(VOCABULARIO.profesional.examen, 'Fecha importante');
   assert.equal(funcionesDe('profesional').plazosHabiles, true);
   assert.equal(funcionesDe('estudiante').plazosHabiles, false);
   assert.equal(funcionesDe('estudiante').horasPorMateria, true);

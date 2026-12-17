@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -48,6 +49,7 @@ function leerTarea(datos: unknown, id: string): ValoresTarea | null {
 }
 
 export default function PaginaEditarTarea() {
+  const { vocabulario: v, f } = useVocabulario();
   const { id } = useParams<{ id: string }>();
   const [carga, establecerCarga] = useState<Carga>({ id, estado: 'cargando' });
 
@@ -62,7 +64,7 @@ export default function PaginaEditarTarea() {
         if (!respuesta.ok) {
           const mensaje = typeof datos === 'object' && datos !== null &&
             'error' in datos && typeof datos.error === 'string'
-            ? datos.error : 'No se pudo cargar la tarea. Intenta de nuevo.';
+            ? datos.error : 'No se pudo cargar. Intenta de nuevo.';
           throw new Error(mensaje);
         }
         const tarea = leerTarea(datos, id);
@@ -71,7 +73,7 @@ export default function PaginaEditarTarea() {
         }
       } catch (fallo) {
         if (!controlador.signal.aborted) {
-          establecerCarga({ id, estado: 'error', mensaje: mensajeError(fallo, 'No se pudo cargar la tarea.') });
+          establecerCarga({ id, estado: 'error', mensaje: mensajeError(fallo, 'No se pudo cargar.') });
         }
       }
     }
@@ -84,19 +86,19 @@ export default function PaginaEditarTarea() {
   return (
     <div className="mx-auto w-full min-w-0 max-w-2xl space-y-6 md:space-y-8">
       <header>
-        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.04em] text-[#233E33] md:text-4xl">Editar tarea</h1>
+        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.04em] text-[#233E33] md:text-4xl">Editar {v.tarea.toLowerCase()}</h1>
       </header>
       {estadoActual.estado === 'lista' ? (
         <FormularioTarea key={id} modo="editar" tareaId={id} valoresIniciales={estadoActual.tarea} />
       ) : (
         <section aria-busy={estadoActual.estado === 'cargando'} className="min-w-0 rounded-[20px] border border-[#E4E8DF] bg-white p-5 md:p-8">
           {estadoActual.estado === 'cargando' ? (
-            <p role="status" className="text-sm text-[#35695D]">Cargando tarea…</p>
+            <p role="status" className="text-sm text-[#35695D]">Cargando…</p>
           ) : (
             <>
               <p role="alert" className="break-words rounded-xl border border-[#EED4D7] bg-[#FCF0F1] px-4 py-3 text-sm leading-6 text-[#A34955]">
                 {estadoActual.estado === 'no-encontrada'
-                  ? 'No se encontró esta tarea. Puede haber sido eliminada o no estar disponible para tu cuenta.'
+                  ? `No se encontró ${f.laTarea}. Puede haber sido eliminado o no estar disponible para tu cuenta.`
                   : estadoActual.mensaje}
               </p>
               <Link href="/dia" className="mt-5 inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold text-[#35695D] hover:bg-[#E7EDE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-4">Volver a Home</Link>

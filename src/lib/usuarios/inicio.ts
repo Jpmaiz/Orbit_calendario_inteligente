@@ -187,7 +187,7 @@ export function recomendarModo(r: Respuestas): Recomendacion {
       titulo: 'Te recomendamos Orbit para profesionales',
       motivo: ['Orbit ordenará tus proyectos, reuniones y plazos.', extra].filter(Boolean).join(' '),
       incluye: [
-        'Proyectos y plazos en lugar de materias y exámenes',
+        'Proyectos, pendientes y fechas importantes en lugar de materias y exámenes',
         'Plazos en días hábiles, sin fines de semana ni feriados',
         'Horas por proyecto, para exportar',
         'Tus reuniones de Google u Outlook en el mismo calendario',

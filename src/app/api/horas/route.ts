@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma/cliente';
 import { obtenerUsuario } from '@/lib/supabase/servidor';
 import { zonaDeUsuario } from '@/lib/usuarios/zona';
 import { leerModo, VOCABULARIO } from '@/lib/usuarios/modo';
-import { fechaDeSemana, horasACsv, resumirHoras, semanaDe, type BloqueHoras } from '@/lib/plan/horas';
+import { fechaDeSemana, horasACsv, resumirHoras, semanaDe } from '@/lib/plan/horas';
+import { cargarBloquesHoras } from '@/lib/plan/horasCargar';
 
 /**
  * GET /api/horas[?semana=YYYY-MM-DD][&formato=csv]   (D30)
@@ -30,23 +31,7 @@ export async function GET(req: NextRequest) {
     const semana = semanaDe(fecha, zona);
     const ahora = new Date();
 
-    const filas = await prisma.sugerencia.findMany({
-      where: {
-        usuarioId: user.id, estado: { in: ['aceptada', 'cumplida'] }, tarea: { eliminadoEn: null },
-        fechaInicio: { lt: semana.fin }, fechaFin: { gt: semana.inicio },
-      },
-      select: {
-        fechaInicio: true, fechaFin: true,
-        tarea: { select: { titulo: true, materia: { select: { id: true, nombre: true, color: true, eliminadoEn: true } } } },
-      },
-      orderBy: { fechaInicio: 'asc' },
-    });
-    const bloques: BloqueHoras[] = filas.map((f) => ({
-      inicio: f.fechaInicio, fin: f.fechaFin, tarea: f.tarea.titulo,
-      materia: f.tarea.materia && !f.tarea.materia.eliminadoEn
-        ? { id: f.tarea.materia.id, nombre: f.tarea.materia.nombre, color: f.tarea.materia.color }
-        : null,
-    }));
+    const bloques = await cargarBloquesHoras(user.id, semana);
 
     if (formato === 'csv') {
       const voc = VOCABULARIO[leerModo(u?.modo)];

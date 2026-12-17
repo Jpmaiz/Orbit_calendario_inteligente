@@ -1,3 +1,4 @@
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { aMinutos, type Ritmo } from './contratoPerfil';
 
 /** Algo que ocupa tiempo fijo cada semana: una clase o un compromiso (trabajo, deporte…). */
@@ -13,11 +14,12 @@ const ancho = (a: number, b: number) => `${(Math.max(0, Math.min(X1, b) - Math.m
 
 /** Tu semana de 06 a 24 h: en verde cuándo estudias (más claro y con ½ los días con menos estudio), rayado lo que no, y encima tus clases y compromisos. */
 export default function MapaRitmo({ ritmo, ocupados }: { ritmo: Ritmo; ocupados: Ocupado[] }) {
+  const { f } = useVocabulario();
   const desde = aMinutos(ritmo.desde), hasta = aMinutos(ritmo.hasta);
   const libres = ritmo.diasLibres.map((d) => NOMBRES[d - 1]);
-  const etiqueta = `Tu semana: estudio de ${ritmo.desde} a ${ritmo.hasta}` + (libres.length ? `, sin estudio el ${libres.join(' y el ')}` : '') +
-    (ritmo.menosEstudio.length ? `, con menos estudio el ${ritmo.menosEstudio.map((d) => NOMBRES[d - 1]).join(' y el ')}` : '') +
-    (ocupados.length ? `, con ${ocupados.length} ${ocupados.length === 1 ? 'bloque fijo' : 'bloques fijos'} de clases y compromisos` : '') + '.';
+  const etiqueta = `Tu semana: ${f.estudio} de ${ritmo.desde} a ${ritmo.hasta}` + (libres.length ? `, sin ${f.estudio} el ${libres.join(' y el ')}` : '') +
+    (ritmo.menosEstudio.length ? `, con menos ${f.estudio} el ${ritmo.menosEstudio.map((d) => NOMBRES[d - 1]).join(' y el ')}` : '') +
+    (ocupados.length ? `, con ${ocupados.length} ${ocupados.length === 1 ? 'bloque fijo' : 'bloques fijos'} de ${f.clasesYCompromisos}` : '') + '.';
 
   return <div role="img" aria-label={etiqueta} className="flex flex-col gap-1">
     {LETRAS.map((letra, i) => {

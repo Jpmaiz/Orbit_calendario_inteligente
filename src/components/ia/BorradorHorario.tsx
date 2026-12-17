@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useMemo, useState } from 'react';
 import TarjetaBorrador from './TarjetaBorrador';
 import { problemasItem, type ItemRevision, type MateriaUsuario } from './borradorCaptura';
@@ -27,6 +28,7 @@ export default function BorradorHorario({ items, materias, documento, cambiar }:
   documento: DocumentoLeido;
   cambiar: (indice: number, cambios: Partial<ItemRevision>) => void;
 }) {
+  const { vocabulario: v, f } = useVocabulario();
   const [foco, establecerFoco] = useState<string | null>(null);
   const [editando, establecerEditando] = useState<string | null>(null);
 
@@ -73,7 +75,7 @@ export default function BorradorHorario({ items, materias, documento, cambiar }:
       </div>
 
       {/* La semana en miniatura */}
-      <div role="img" aria-label={`Tu semana: ${bloques.length} clases de ${grupos.length} materias`}
+      <div role="img" aria-label={`Tu semana: ${bloques.length} ${v.clases.toLowerCase()} de ${grupos.length} ${v.materias.toLowerCase()}`}
         className="rounded-[20px] border border-[#E3E8DE] bg-white p-2.5 pl-1.5"
         style={{ display: 'grid', gridTemplateColumns: `1.6rem repeat(${dias.length}, minmax(0, 1fr))`, gap: '4px' }}>
         <span />
@@ -144,7 +146,7 @@ export default function BorradorHorario({ items, materias, documento, cambiar }:
                 {g.indices.map((i) => <TarjetaBorrador key={i} item={items[i]} indice={i} materias={materias} cambiar={(c) => cambiar(i, c)} />)}
                 <button type="button" onClick={() => g.indices.forEach((i) => cambiar(i, { excluido: !omitida }))}
                   className="min-h-9 rounded-lg px-2 text-xs font-semibold text-[#A34955] hover:bg-[#FCF0F1]">
-                  {omitida ? 'Volver a incluir esta materia' : 'No agregar esta materia'}
+                  {omitida ? `Volver a incluir ${f.estaMateria}` : `No agregar ${f.estaMateria}`}
                 </button>
               </div>}
             </div>

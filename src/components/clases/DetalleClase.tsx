@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import NotasBorrador from '../ia/NotasBorrador';
@@ -73,6 +74,7 @@ function Orbita({ color, progreso, sinClase }: { color: string; progreso: number
 function CampoUbicacion({ valor, agregar, alGuardar, deshabilitado, ayuda }: {
   valor: string | null; agregar: string; alGuardar: (v: string | null) => void; deshabilitado: boolean; ayuda?: string;
 }) {
+  const { vocabulario: voc } = useVocabulario();
   const [editando, establecerEditando] = useState(false);
   const [texto, establecerTexto] = useState(valor ?? '');
   const guardar = () => { const v = texto.trim(); establecerEditando(false); if (v !== (valor ?? '')) alGuardar(v || null); };
@@ -80,7 +82,7 @@ function CampoUbicacion({ valor, agregar, alGuardar, deshabilitado, ayuda }: {
     <div className="flex items-center gap-2 rounded-2xl border border-[#CEDFD5] bg-white py-1 pl-3 pr-1 focus-within:border-[#28746B] focus-within:shadow-[0_0_0_4px_rgba(40,116,107,.12)]">
       <Icono className="h-4 w-4 shrink-0 text-[#8A958D]">{PIN}</Icono>
       <input autoFocus value={texto} maxLength={120} onChange={(e) => establecerTexto(e.target.value)} aria-label={agregar}
-        placeholder="Aula, edificio o dirección" autoComplete="off"
+        placeholder={voc.aula + ', edificio o dirección'} autoComplete="off"
         className="min-h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[#9AA59D]" />
       <button type="submit" className={'min-h-10 shrink-0 rounded-xl bg-[#35695D] px-4 text-[13.5px] font-semibold text-white ' + foco}>Guardar</button>
     </div>
@@ -114,6 +116,7 @@ function Seccion({ titulo, icono, i, children, tono = 'blanco' }: { titulo: stri
  * el punto de la clase. Al cerrar, vuelve a su tarjeta. Con «reducir movimiento», solo aparece.
  */
 export default function DetalleClase() {
+  const { vocabulario: voc, f } = useVocabulario();
   const router = useRouter();
   const enLinea = useEnLinea();
   const ahora = useAhora();
@@ -148,7 +151,7 @@ export default function DetalleClase() {
     const abortar = new AbortController();
     leerClase(abierta.claseId, abierta.fecha, abortar.signal)
       .then(establecerDatos)
-      .catch((e: unknown) => { if (!abortar.signal.aborted) establecerError(mensajeError(e, 'No pude abrir la clase.')); });
+      .catch((e: unknown) => { if (!abortar.signal.aborted) establecerError(mensajeError(e, 'No pude abrir los detalles.')); });
     return () => abortar.abort();
   }, [abierta]);
 
@@ -264,7 +267,7 @@ export default function DetalleClase() {
   const hoy = diaEnBolivia(ahora), m = minutoBolivia(ahora);
   const ini = aMinutos(hi), fin = aMinutos(hf);
   const progreso = fecha < hoy ? 1 : fecha > hoy ? 0 : Math.max(0, Math.min(1, (m - ini) / Math.max(1, fin - ini)));
-  const estado = sinClase ? { texto: 'Sin clase · tiempo libre', tono: 'ambar' as const }
+  const estado = sinClase ? { texto: f.sinClase + ' · tiempo libre', tono: 'ambar' as const }
     : fecha === hoy
       ? m < ini ? { texto: 'Empieza en ' + duracion(ini - m), tono: 'suave' as const }
         : m < fin ? { texto: 'Ahora · quedan ' + duracion(fin - m), tono: 'vivo' as const } : { texto: 'Terminó', tono: 'apagado' as const }
@@ -358,31 +361,31 @@ export default function DetalleClase() {
               </ul>
             </Seccion>}
 
-            <Seccion i={1} titulo={`Solo esta clase · ${diaCorto(datos.fecha)}`}
+            <Seccion i={1} titulo={`${f.soloEsta} · ${diaCorto(datos.fecha)}`}
               icono={<><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /><circle cx="12" cy="15" r="1.3" fill="currentColor" /></>}>
               <div className="-mx-2">
-                <Interruptor titulo="No hay clase" detalle={sinClase ? 'Ese rato queda libre para estudiar.' : 'Si se suspendió, ese rato queda libre para estudiar.'}
+                <Interruptor titulo={f.noHayClase} detalle={sinClase ? `Ese rato queda libre para ${voc.estudiar.toLowerCase()}.` : `Si se suspendió, ese rato queda libre para ${voc.estudiar.toLowerCase()}.`}
                   activo={sinClase} deshabilitado={soloLectura} alCambiar={() => void cambiarSesion({ sinClase: !sinClase })} />
               </div>
               <div className={'flex flex-col gap-3 transition-opacity ' + (sinClase ? 'opacity-50' : '')}>
                 <NotasBorrador etiqueta="Notas de este día" vacio="Nada para este día todavía." titulo={titulo} deIA={false} deshabilitado={soloLectura}
                   notas={sesion?.notas ?? []} cambiar={(notas) => void cambiarSesion({ notas })} />
                 <div className="flex flex-col gap-1.5">
-                  <p className="text-xs font-medium text-[#647168]">Aula de este día</p>
-                  <CampoUbicacion key={'s' + (ubicacionDia ?? '')} valor={ubicacionDia} agregar="Otra aula solo este día" deshabilitado={soloLectura}
-                    ayuda="Solo cambia este día; las demás clases siguen igual." alGuardar={(v) => void cambiarSesion({ ubicacion: v })} />
+                  <p className="text-xs font-medium text-[#647168]">{voc.aula} de este día</p>
+                  <CampoUbicacion key={'s' + (ubicacionDia ?? '')} valor={ubicacionDia} agregar={f.otraAula + ' solo este día'} deshabilitado={soloLectura}
+                    ayuda={`Solo cambia este día; ${f.lasDemas} siguen igual.`} alGuardar={(v) => void cambiarSesion({ ubicacion: v })} />
                 </div>
               </div>
             </Seccion>
 
-            <Seccion i={2} titulo={`Todas las clases de ${nombreMateria}`}
+            <Seccion i={2} titulo={`${f.todasLasClases} de ${nombreMateria}`}
               icono={<><path d="M4 7h16M4 12h16M4 17h10" /></>}>
-              <NotasBorrador etiqueta="Notas de la materia" vacio="Docente, temas del curso, qué llevar siempre…" titulo={titulo} deIA={false} deshabilitado={soloLectura}
+              <NotasBorrador etiqueta={'Notas de ' + f.laMateria} vacio={f.vacioNotasMateria} titulo={titulo} deIA={false} deshabilitado={soloLectura}
                 notas={datos.clase.notas} cambiar={(notas) => void cambiarClase({ notas })} />
               <div className="flex flex-col gap-1.5">
                 <p className="text-xs font-medium text-[#647168]">Ubicación</p>
                 <CampoUbicacion key={'c' + (datos.clase.ubicacion ?? '')} valor={datos.clase.ubicacion} agregar="Agregar ubicación" deshabilitado={soloLectura}
-                  ayuda="Si es un lugar (no un código de aula), aparece «Ver en el mapa»." alGuardar={(v) => void cambiarClase({ ubicacion: v })} />
+                  ayuda={`Si es un lugar (no un código de ${voc.aula.toLowerCase()}), aparece «Ver en el mapa».`} alGuardar={(v) => void cambiarClase({ ubicacion: v })} />
               </div>
             </Seccion>
           </>}

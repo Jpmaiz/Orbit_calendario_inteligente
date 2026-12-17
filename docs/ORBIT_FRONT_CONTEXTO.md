@@ -8,7 +8,7 @@
 
 ## Índice
 
-★ [Novedades de la v2.20 (17/12) — preguntas iniciales, Orbit para profesionales, foto de perfil y confirmar correo](#novedades-220)
+★ [Novedades de la v2.20 (17/12) — preguntas iniciales, Orbit para profesionales, foto, confirmar correo y "Tu semana"](#novedades-220)
 ★ [Novedades de la v2.19 (01/12) — detalles de una clase: notas, "no hay clase" y ubicación](#novedades-219)
 ★ [Novedades de la v2.18 (01/12) — traer otro calendario a Orbit (.ics, .zip, Moodle)](#novedades-218)
 ★ [Novedades de la v2.17 (01/12) — ver Orbit en Google Calendar, iPhone y Outlook](#novedades-217)
@@ -45,7 +45,7 @@
 <a id="novedades-220"></a>
 ## ★ Novedades de la v2.20 (17/12/2026) — Preguntas iniciales, Orbit para profesionales, foto y correo
 
-Decisiones D29, D30 y D31. **Migración:** `20261217000000_inicio_perfil`. Sin paquetes nuevos.
+Decisiones D29 a D32. **Migración:** `20261217000000_inicio_perfil`. Sin paquetes nuevos.
 **En Supabase** (lo hace la compañera, ver `claude/para-companera-2026-12-16-config-back.md`): bucket `avatares`, SMTP propio y
 plantilla del correo con `token_hash`.
 
@@ -74,8 +74,11 @@ plantilla del correo con `token_hash`.
 ### 2. Orbit para profesionales (D30)
 - `GET /api/perfil` trae además `modo` (`estudiante` | `profesional`), `vocabulario` y `funciones`.
 - **Vocabulario:** no escribas "Materia", "Tarea", "Examen", etc. a mano: usa `vocabulario.materia`, `vocabulario.tareas`,
-  `vocabulario.examen`, `vocabulario.bloque`, `vocabulario.vistaPeriodo`… En profesional: Proyecto, Pendiente, Plazo,
-  Compromiso fijo, Bloque de enfoque. Los datos no cambian: solo las palabras.
+  `vocabulario.examen`, `vocabulario.bloque`, `vocabulario.vistaPeriodo`… En profesional: Proyecto, Pendiente,
+  Fecha importante, Compromiso fijo, Bloque de enfoque, Horario de trabajo. Los datos no cambian: solo las palabras.
+- **Tipos de actividad:** `vocabulario.tipos` = `{ examen, tarea, entrega, proyecto, exposicion }` con su nombre en cada modo.
+  Úsalo en lugar de los mapas escritos a mano (`FormularioTarea`, `TarjetaTarea`, `PanelPlanEstudio`, `borradorCaptura`,
+  `FilaImportar`). En profesional el tipo `proyecto` se llama **"Trabajo largo"**, para no tener dos campos "Proyecto".
 - **Perfil:** interruptor "Orbit para profesionales" → `PATCH /api/perfil { modo }`. Se puede volver cuando quiera.
 - `funciones.plazosHabiles` → en Agregar, junto a la fecha: **"Vence en [N] días hábiles"** (stepper).
   `GET /api/plazos/habiles?dias=N[&desde=AAAA-MM-DD][&departamento=cochabamba]` → `{ fecha, fechaTexto, explicacion,
@@ -100,6 +103,18 @@ plantilla del correo con `token_hash`.
   `POST /api/auth/reenviar { email: correo }` → `{ mensaje }` o `{ error }` (429 = "Espera un minuto…"). Mostrar tal cual.
 - **Registro:** si Supabase pide confirmar, vuelve a `/login?mensaje=…&correo=…&reenviar=1`; si no, entra directo a `/dia`.
   Los errores de login y registro ya llegan en español ("Correo o contraseña incorrectos.").
+
+### 5. "Tu semana": resumen con sugerencias de Orbit (D32)
+- Dentro de la app, no por aviso push. Funciona en los dos modos (`funciones.resumenSemana`), con sus palabras.
+- `GET /api/resumen/semana` → `{ desde, hasta, titulo, destacar, frase, semanaPasada, cifras, vencen[], sugerencias[] }`.
+- **Dónde:** arriba de "Semana", siempre. En "Tu día", solo si `destacar` (lunes y domingo), debajo de la cabecera.
+- **Tarjeta:**
+  1. `titulo` ("Tu semana", "Lo que queda de tu semana" o "Tu próxima semana") y `frase` tal cual. Debajo, en gris, `semanaPasada` (si no es null).
+  2. `vencen[]` (hasta 6): `dia` · `titulo` · punto con el color de `materia`. Si `faltanHoras > 0`: "faltan ~N h" en gris.
+  3. **"Orbit te sugiere"**: `sugerencias[]` (hasta 4), una por línea con `texto` tal cual y un botón de texto con `boton`.
+     `accion.tipo`: `planificar` → abrir Planificar de `accion.tareaId` · `ver_semana` → vista Semana · `subir_horario` ·
+     `agregar_compromiso` · `agregar` (los mismos destinos que en las preguntas iniciales).
+- Sin sugerencias: no mostrar el bloque "Orbit te sugiere". Las cifras (`cifras`) son para un gráfico si quieres; no hace falta.
 
 ---
 

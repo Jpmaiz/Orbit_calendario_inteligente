@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { activarAvisos, avisosActivos, avisosDisponibles, desactivarAvisos, probarAvisos } from '@/lib/pwa/avisos';
 import { esIPhone, estaInstalada, suscribirInstalacion } from '../pwa/instalacion';
@@ -19,6 +20,7 @@ type Carga = { configurado: boolean; activo: boolean; preferencias: Preferencias
  * Si el back no tiene avisos configurados, la sección no aparece.
  */
 export default function Avisos({ style }: { style?: CSSProperties }) {
+  const { vocabulario: v, f } = useVocabulario();
   const enLinea = useEnLinea();
   const disponible = useSyncExternalStore(nada, avisosDisponibles, () => false);
   const iphone = useSyncExternalStore(nada, esIPhone, () => false);
@@ -109,7 +111,7 @@ export default function Avisos({ style }: { style?: CSSProperties }) {
             detalle={cambiando ? (carga.activo ? 'Apagando…' : 'Activando…') : undefined} />
 
           {carga.activo && <div className="orbit-aparece flex flex-col">
-            <Interruptor titulo="Antes de estudiar" detalle="15 min antes de cada bloque de estudio" activo={carga.preferencias.bloques}
+            <Interruptor titulo={f.antesDeEstudiar} detalle={`15 min antes de cada ${v.bloque.toLowerCase()}`} activo={carga.preferencias.bloques}
               deshabilitado={!enLinea} alCambiar={() => alternar('bloques')} />
             <Interruptor titulo="La noche antes" detalle="A las 20:00, si algo vence mañana" activo={carga.preferencias.manana}
               deshabilitado={!enLinea} alCambiar={() => alternar('manana')} />

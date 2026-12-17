@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import Link from 'next/link';
 import PanelPlanEstudio from '../plan/PanelPlanEstudio';
 import IndicadorEstimacion from '../estimacion/IndicadorEstimacion';
@@ -34,9 +35,6 @@ type Props = {
   alTerminar?: (motivo: 'eliminada' | 'fecha') => void;
 };
 
-const nombresTipo: Record<string, string> = {
-  examen: 'Examen', tarea: 'Tarea', entrega: 'Entrega', proyecto: 'Proyecto', exposicion: 'Exposición',
-};
 const nombresNota: Record<string, string> = {
   llevar: 'Llevar', temas: 'Temas', bibliografia: 'Bibliografía', duracion: 'Duración', otros: 'Notas',
 };
@@ -75,6 +73,7 @@ function lineaNotas(notas: Nota[] | undefined): { categoria: string; texto: stri
 }
 
 export default function TarjetaTarea({ tarea, contexto, alTerminar }: Props) {
+  const { f, tipo } = useVocabulario();
   const router = useRouter();
   const [planAbierto, setPlanAbierto] = useState(false);
   const [menuAbierto, establecerMenuAbierto] = useState(false);
@@ -193,7 +192,7 @@ export default function TarjetaTarea({ tarea, contexto, alTerminar }: Props) {
   const aviso: AvisoTiempo | null = !pasada && faltan > 0 && calculada?.horasLibres !== undefined ? {
     texto: `Hasta ${momento.frase} ${calculada.horasLibres > 0
       ? `te queda ${formatearHoras(calculada.horasLibres)} libre` : 'no te queda tiempo libre'}. Te faltarían ${formatearHoras(faltan)}.`,
-    accion: { etiqueta: 'Planificar estudio', alHacer: () => setPlanAbierto(true) },
+    accion: { etiqueta: f.planificar, alHacer: () => setPlanAbierto(true) },
   } : null;
   const notas = lineaNotas(tarea.notas);
   const textoCuando = contexto === 'sin-hora' ? 'Hoy · hora por definir' : momento.corto;
@@ -204,7 +203,7 @@ export default function TarjetaTarea({ tarea, contexto, alTerminar }: Props) {
       <div className="space-y-2.5 px-4 pb-1.5 pt-4 md:px-6 md:pt-5">
         <p className="flex items-center gap-1.5 text-xs font-medium text-[#647168]">
           {tarea.materia && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: tarea.materia.color }} />}
-          {nombresTipo[tarea.tipo] ?? tarea.tipo}{tarea.materia && <> · {tarea.materia.nombre}</>}
+          {tipo(tarea.tipo)}{tarea.materia && <> · {tarea.materia.nombre}</>}
         </p>
         <h3 className="text-[17px] font-semibold leading-snug tracking-[-0.015em] text-[#263D34]">{tarea.titulo}</h3>
         <p className={'-mt-1 flex flex-wrap items-center gap-1.5 text-sm font-medium ' + (!pasada && momento.pronto ? 'text-[#916820]' : 'text-[#647168]')}>

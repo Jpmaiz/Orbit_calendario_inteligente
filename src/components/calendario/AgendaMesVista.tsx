@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import Link from 'next/link';
 import { useState, type CSSProperties } from 'react';
 import { diaEnBolivia } from './organizarTareasDia';
@@ -53,6 +54,7 @@ function cuandoHito(hito: Hito, conTipo: boolean) {
 }
 
 export default function AgendaMesVista({ fechaActual }: { fechaActual: string }) {
+  const { vocabulario: v } = useVocabulario();
   const ahora = useAhora();
   const hoy = diaEnBolivia(ahora);
   const [seleccion, establecerSeleccion] = useState(() => {
@@ -134,7 +136,7 @@ export default function AgendaMesVista({ fechaActual }: { fechaActual: string })
         })}
       </div>
       <ul aria-label="Qué marca cada día" className="mx-2 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#EDF0EA] pt-3 text-[12.5px] text-[#647168]">
-        <li className="flex items-center gap-1.5"><span className="text-[#4C5A51]"><IconoHito tipo="examen" className="h-[11px] w-[11px]" /></span>Examen</li>
+        <li className="flex items-center gap-1.5"><span className="text-[#4C5A51]"><IconoHito tipo="examen" className="h-[11px] w-[11px]" /></span>{v.examen}</li>
         <li className="flex items-center gap-1.5"><span className="text-[#4C5A51]"><IconoHito tipo="entrega" className="h-3 w-3" /></span>Entrega</li>
         <li className="flex items-center gap-1.5"><span className="text-[#4C5A51]"><IconoHito tipo="evento" className="h-[9px] w-[9px]" /></span>Evento</li>
         <li className="ml-auto flex items-center gap-1.5">
@@ -152,10 +154,10 @@ export default function AgendaMesVista({ fechaActual }: { fechaActual: string })
           <h3 id="dia-elegido" className="text-[17px] font-bold">
             <time dateTime={seleccion.dia}>{mayuscula(formatoCompleto.format(inicioDiaBolivia(seleccion.dia)).replace(',', ''))}</time>{seleccion.dia === hoy && ' · hoy'}
           </h3>
-          <p className="shrink-0 text-[13.5px] text-[#647168]">{clasesDia ? duracion(clasesDia * 60) + ' de clases' : 'Sin clases'}</p>
+          <p className="shrink-0 text-[13.5px] text-[#647168]">{clasesDia ? duracion(clasesDia * 60) + ' de ' + v.clases.toLowerCase() : 'Sin ' + v.clases.toLowerCase()}</p>
         </div>
         {hitosDia.length + estudioDia.length === 0
-          ? <p className="text-[14.5px] text-[#647168]">Sin exámenes ni entregas este día.</p>
+          ? <p className="text-[14.5px] text-[#647168]">Sin {v.examenes.toLowerCase()} ni entregas este día.</p>
           : <ul className="space-y-1.5">
             {hitosDia.map((h) => <li key={h.clave} className="flex items-center gap-2.5 text-[14.5px] leading-snug">
               <span aria-hidden="true" className={'h-[9px] w-[9px] shrink-0 ' + (h.tipo === 'evento' ? 'rounded-full' : 'rounded-[2px]')} style={{ background: h.color ?? '#9AA39C' }} />
