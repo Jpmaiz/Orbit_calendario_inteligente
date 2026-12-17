@@ -12,17 +12,14 @@ import {
 import NecesitasInternet from '../pwa/NecesitasInternet';
 import { useEnLinea } from '../pwa/useEnLinea';
 import { mensajeError } from '../pwa/errorRed';
-import BurbujaAvisos from '../pwa/BurbujaAvisos';
+import FinalInicio from './FinalInicio';
 
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-2';
 const boton = 'inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ' + foco;
 const principal = boton + ' bg-[#35695D] text-white hover:bg-[#2D5C51]';
 type Carga = { tipo: 'cargando' } | { tipo: 'error'; mensaje: string } | { tipo: 'lista'; datos: DatosInicio };
 
-/**
- * C1 parcial: ruta aislada. JP debe conectar inicioListo y useCambiarModo en su
- * integración; no se modifica el layout ni se sustituye su proveedor de modo.
- */
+/** Cuestionario real; las acciones finales reutilizan la integración de JP. */
 export default function Bienvenida() {
   const router = useRouter();
   const enLinea = useEnLinea();
@@ -107,27 +104,7 @@ export default function Bienvenida() {
     <Link href="/dia" className={boton + ' text-[#35695D]'}>Volver a mi día</Link>
   </section>;
 
-  if (resultado) return <section className="orbit-aparece space-y-6">
-    <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-[#647168]">Tu punto de partida</p>
-      <h1 ref={titulo} tabIndex={-1} className="text-3xl font-semibold tracking-tight outline-none">Entendí esto</h1>
-      <ul className="mt-4 space-y-3 text-sm leading-6 text-[#647168]">{resultado.resumen.map((frase, i) => <li key={i}>{frase}</li>)}</ul>
-    </div>
-    <div className="space-y-4 rounded-3xl border border-[#E3E8DE] bg-[#E7F0E7] p-5">
-      <h2 className="text-xl font-semibold">{resultado.recomendacion.titulo}</h2>
-      <p className="text-sm leading-6 text-[#647168]">{resultado.recomendacion.motivo}</p>
-      <ul className="space-y-2 text-sm leading-6">{resultado.recomendacion.incluye.map((texto, i) => <li key={i} className="flex gap-2">
-        <span aria-hidden="true" className="text-[#35695D]">✓</span><span>{texto}</span>
-      </li>)}</ul>
-      <Link href="/dia" className={principal}>Empezar</Link>
-    </div>
-    <div className="space-y-3 text-sm leading-6 text-[#647168]">
-      <h2 className="font-semibold text-[#263D34]">Tu primer paso</h2>
-      <p>{resultado.primerPaso.texto}</p>
-      <ul className="space-y-2">{resultado.otrosPasos.map((p, i) => <li key={i}>{p.texto}</li>)}</ul>
-    </div>
-    {resultado.sugerirAvisos && <BurbujaAvisos />}
-  </section>;
+  if (resultado) return <FinalInicio resultado={resultado} />;
 
   if (carga.datos.inicioListo || guardadoSinResumen) return <section className="space-y-4">
     <h1 ref={titulo} tabIndex={-1} className="text-2xl font-semibold outline-none">Tu inicio está guardado</h1>

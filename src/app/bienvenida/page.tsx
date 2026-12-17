@@ -1,7 +1,7 @@
 import Bienvenida from '@/components/inicio/Bienvenida';
 import Dodecaedro from '@/components/marca/Dodecaedro';
 
-/** C1 parcial, accesible por URL. La entrada automática corresponde a la integración de JP. */
+/** Bienvenida con API real; el layout de JP conecta la entrada inicial. */
 export default function PaginaBienvenida() {
   return <main id="contenido-principal" className="min-h-dvh bg-[#F6F7F2] px-4 py-6 font-sans text-[#263D34] selection:bg-[#DCE8D5] sm:py-12">
     <div className="mx-auto w-full max-w-xl">
