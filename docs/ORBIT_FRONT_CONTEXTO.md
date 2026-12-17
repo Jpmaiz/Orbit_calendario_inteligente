@@ -1,4 +1,4 @@
-# Orbit — Contexto del backend para el front (v2.19 · 01/12/2026)
+# Orbit — Contexto del backend para el front (v2.20 · 17/12/2026)
 
 > **Para la IA que lee este archivo:** eres el asistente de la compañera que construye el **frontend** de Orbit. El backend lo hace Juan Pablo (rama `jp`). Este documento es tu fuente de verdad sobre qué endpoints existen, qué devuelven y cómo deben usarse en las pantallas.
 >
@@ -8,6 +8,7 @@
 
 ## Índice
 
+★ [Novedades de la v2.20 (17/12) — preguntas iniciales, Orbit para profesionales, foto de perfil y confirmar correo](#novedades-220)
 ★ [Novedades de la v2.19 (01/12) — detalles de una clase: notas, "no hay clase" y ubicación](#novedades-219)
 ★ [Novedades de la v2.18 (01/12) — traer otro calendario a Orbit (.ics, .zip, Moodle)](#novedades-218)
 ★ [Novedades de la v2.17 (01/12) — ver Orbit en Google Calendar, iPhone y Outlook](#novedades-217)
@@ -38,6 +39,67 @@
 8. [Otras pantallas](#otras)
 9. [Lo que todavía NO existe](#pendiente)
 10. [Ejemplo completo de punta a punta](#ejemplo)
+
+---
+
+<a id="novedades-220"></a>
+## ★ Novedades de la v2.20 (17/12/2026) — Preguntas iniciales, Orbit para profesionales, foto y correo
+
+Decisiones D29, D30 y D31. **Migración:** `20261217000000_inicio_perfil`. Sin paquetes nuevos.
+**En Supabase** (lo hace la compañera, ver `claude/para-companera-2026-12-16-config-back.md`): bucket `avatares`, SMTP propio y
+plantilla del correo con `token_hash`.
+
+### 1. Preguntas iniciales (D29)
+- **Cuándo:** `GET /api/perfil` trae `inicioListo`. Si es `false`, antes de `/dia` se muestran las preguntas. Las cuentas que ya
+  tenían materias, clases o actividades vienen con `true` (no las ven). La cuenta de prueba del docente sí las ve: es lo esperado.
+- `GET /api/perfil/inicio` → `{ inicioListo, preguntas, respuestas }`. Cada pregunta: `{ id, texto, ayuda, tipo, opciones,
+  obligatoria, soloSi, porDefecto }`. **Dibújalas tal cual, una por pantalla**, con barra de progreso:
+  - `tipo`: `una` (botones, elige uno) · `varias` (botones, varios) · `rango_horas` (dos selectores de hora: `desde`, `hasta`) ·
+    `dias` (chips L M X J V S D con `opciones[].corto`).
+  - `soloSi: ["trabajo","ambos"]` = mostrarla solo si `dedicacion` es una de esas.
+  - Solo `dedicacion` es obligatoria. Las demás tienen **"Saltar"** (texto): una pregunta saltada no se manda.
+  - **"Omitir todo"** (texto, arriba) → `PUT /api/perfil/inicio { omitir: true }`.
+- Al final: `PUT /api/perfil/inicio { respuestas: { dedicacion, area?, rindeMejor?, cuestaMas?, desde?, hasta?, horasDia?,
+  diasLibres?, dificultades? } }` → `{ recomendacion: { modo, titulo, motivo, incluye[] }, resumen[], sugerirAvisos, primerPaso,
+  otrosPasos[], modo, vocabulario, funciones }`. 400 = `error` tal cual, sin rojo.
+- **Pantalla final** (en este orden):
+  1. "Entendí esto": `resumen[]`, una línea por frase (ya vienen redactadas: no recortar).
+  2. Tarjeta de recomendación: `titulo`, `motivo` y `incluye[]` con check. Botón principal **"Empezar"** (el modo recomendado ya
+     quedó guardado). Enlace de texto "Prefiero Orbit para [el otro modo]" → `PATCH /api/perfil { modo }`.
+  3. Si `sugerirAvisos`: la burbuja de avisos que ya existe.
+  4. `primerPaso` como acción principal y `otrosPasos` como texto. `accion`: `subir_horario` → leer horario (foto/PDF) ·
+     `importar_calendario` → Perfil › Tu calendario › Traer otro calendario · `agregar` → Agregar · `agregar_compromiso` →
+     agregar clase fija con `materiaId: null` (su horario de trabajo).
+
+### 2. Orbit para profesionales (D30)
+- `GET /api/perfil` trae además `modo` (`estudiante` | `profesional`), `vocabulario` y `funciones`.
+- **Vocabulario:** no escribas "Materia", "Tarea", "Examen", etc. a mano: usa `vocabulario.materia`, `vocabulario.tareas`,
+  `vocabulario.examen`, `vocabulario.bloque`, `vocabulario.vistaPeriodo`… En profesional: Proyecto, Pendiente, Plazo,
+  Compromiso fijo, Bloque de enfoque. Los datos no cambian: solo las palabras.
+- **Perfil:** interruptor "Orbit para profesionales" → `PATCH /api/perfil { modo }`. Se puede volver cuando quiera.
+- `funciones.plazosHabiles` → en Agregar, junto a la fecha: **"Vence en [N] días hábiles"** (stepper).
+  `GET /api/plazos/habiles?dias=N[&desde=AAAA-MM-DD][&departamento=cochabamba]` → `{ fecha, fechaTexto, explicacion,
+  fechaLimite, feriados[], finesDeSemana, diasCorridos, fueraDeCobertura }`. Mostrar "Vence el `fechaTexto`" y debajo, en gris,
+  `explicacion`. Al guardar, `fechaLimite` va tal cual en `POST /api/tareas`.
+- `funciones.horasPorMateria` → tarjeta **"Tus horas de la semana"** (Perfil o Semana): `GET /api/horas[?semana=AAAA-MM-DD]` →
+  `{ desde, hasta, total: { hechas, planificadas }, porMateria: [{ materiaId, nombre, color, hechas, planificadas }] }`.
+  Una barra por fila con su color ("2 de 3,5 h"); `nombre: null` = "Otros". Flechas ‹ › cambian de semana con `?semana=`.
+- `funciones.exportarHoras` → botón de texto **"Descargar horas (CSV)"** → abrir `/api/horas?formato=csv&semana=…` (enlace
+  normal: el navegador descarga `horas-orbit-<lunes>.csv`, listo para Excel).
+
+### 3. Foto de perfil (D31)
+- `fotoUrl` viene en `GET /api/perfil`. Sin foto: círculo con las iniciales de `nombreVisible`.
+- Tocar el avatar → "Cambiar foto" · "Quitar foto" (si hay).
+- **Antes de subir:** recorte cuadrado y reducir a 512 px en el navegador (`canvas.toBlob(cb, 'image/webp', 0.85)`).
+- `POST /api/perfil/foto` (multipart, campo `foto`; JPG, PNG o WEBP, máx. 2 MB) → `{ fotoUrl }`. `DELETE` → `{ fotoUrl: null }`.
+  Errores: mostrar `error` tal cual.
+
+### 4. Confirmar correo (D31)
+- El enlace del correo va a `/api/auth/confirmar` (lo maneja el back): funciona aunque se abra en otro dispositivo, y lleva a `/dia`.
+- **Login:** si la URL trae `correo` y `reenviar=1`, mostrar el enlace de texto **"Reenviar correo"** →
+  `POST /api/auth/reenviar { email: correo }` → `{ mensaje }` o `{ error }` (429 = "Espera un minuto…"). Mostrar tal cual.
+- **Registro:** si Supabase pide confirmar, vuelve a `/login?mensaje=…&correo=…&reenviar=1`; si no, entra directo a `/dia`.
+  Los errores de login y registro ya llegan en español ("Correo o contraseña incorrectos.").
 
 ---
 

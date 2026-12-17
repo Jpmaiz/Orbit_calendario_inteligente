@@ -222,3 +222,31 @@ Maps: funciona en el celular y en la PC sin clave de API ni costo.
 suspenda) es justo lo que se olvida. Las notas usan el mismo formato y la misma IA de categorías que las actividades.
 **Código:** `src/lib/clases/sesion.ts` (puro), `src/app/api/eventos/[id]/sesion/route.ts`; pruebas en `scripts/probar-sesiones.ts`.
 
+### D29. Preguntas iniciales al crear la cuenta (17/12)
+**Qué:** al entrar por primera vez, hasta 8 preguntas con botones (`src/lib/usuarios/inicio.ts`): a qué se dedica, área de trabajo,
+cuándo rinde mejor y cuándo le cuesta, entre qué horas avanza, tope de horas por día, días de descanso y qué le cuesta al organizarse.
+**Regla:** cada respuesta cambia algo real o no se pregunta. Van a "Mi ritmo" (energía, horario, tope, días libres), a los avisos
+(lo que vence mañana, 15 min antes de cada bloque), al modo recomendado (D30) y al primer paso sugerido. Solo la primera es obligatoria;
+lo que se salta conserva lo que había. Sin texto libre (D23). Devuelve "Entendí esto" ya redactado para que el usuario vea el efecto.
+**Cuentas existentes:** la migración marca `inicio_listo = true` a quien ya tiene materias, clases o actividades (no se le pisa su ritmo).
+**Código:** `src/app/api/perfil/inicio/route.ts`; pruebas en `scripts/probar-inicio.ts`.
+
+### D30. Orbit para profesionales (17/12)
+**Qué:** la misma app con `usuarios.modo = 'profesional'`. Cambia el vocabulario (Materia → Proyecto, Tarea → Pendiente, Examen →
+Plazo, Clase → Compromiso fijo; `src/lib/usuarios/modo.ts`) y muestra funciones de más. Los datos no cambian: se puede volver atrás.
+**Funciones nuevas:** (1) plazos en días hábiles (`src/lib/plazos/`): cuenta desde el día siguiente, salta sábados, domingos y feriados
+de Bolivia (Cochabamba opcional), y avisa si pasa la última fecha con feriados cargados; (2) horas de la semana por materia o proyecto
+(`src/lib/plan/horas.ts`), sumando los bloques del plan, con CSV para Excel en español.
+**Por qué:** es el primer paso del plan a futuro (abogados): reutiliza calendario, plan, importar y avisos, y agrega solo lo que un
+profesional necesita para su tiempo y sus plazos. La recomendación sale de las preguntas iniciales.
+
+### D31. Foto de perfil y confirmación de correo (17/12)
+**Foto:** Supabase Storage, bucket público `avatares`, una carpeta por usuario (`<id>/<fecha>.<ext>`); las políticas solo dejan escribir
+en la propia y la subida se hace con la sesión del usuario (sin clave de servicio). El tipo se decide por los primeros bytes; máx. 2 MB;
+ruta nueva en cada cambio (sin caché vieja) y la anterior se borra.
+**Correo:** plantilla con `token_hash` → `/api/auth/confirmar` (`verifyOtp`): funciona aunque el correo se abra en otro dispositivo,
+a diferencia del enlace con `code` (PKCE), que solo sirve en el mismo navegador. `POST /api/auth/reenviar` responde igual exista o no
+la cuenta. Errores de Supabase traducidos (`src/lib/usuarios/auth.ts`). Requiere SMTP propio: el de Supabase solo envía 2 correos por
+hora y solo a miembros del equipo.
+**Fuera de esta entrega:** verificación en dos pasos (TOTP de Supabase), para no arriesgar el inicio de sesión de la demo.
+
