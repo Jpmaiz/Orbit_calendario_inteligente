@@ -27,6 +27,14 @@ model Usuario {
   calendario         Json?
   // Enlace privado de suscripción .ics (/api/calendario/<token>.ics). null = sin enlace
   calendarioToken    String?   @unique @map("calendario_token")
+  // Orbit para profesionales (D30): 'estudiante' | 'profesional'. Cambia palabras y funciones visibles, no los datos
+  modo               String    @default("estudiante")
+  // Preguntas iniciales (D29): lo que respondió al crear la cuenta (src/lib/usuarios/inicio.ts). null = no respondió
+  respuestasInicio   Json?     @map("respuestas_inicio")
+  // true = ya vio las preguntas iniciales (las respondió o las saltó): no se repiten
+  inicioListo        Boolean   @default(false) @map("inicio_listo")
+  // Foto de perfil (D31): URL pública en Supabase Storage (avatares/<id>/<fecha>.<ext>). null = iniciales
+  fotoUrl            String?   @map("foto_url")
 
   creadoEn       DateTime  @default(now()) @map("creado_en")
   modificadoEn   DateTime  @updatedAt @map("modificado_en")
