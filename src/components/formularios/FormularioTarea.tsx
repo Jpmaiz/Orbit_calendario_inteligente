@@ -1,5 +1,6 @@
 'use client';
 
+import PlazoHabil from './PlazoHabil';
 import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import Link from 'next/link';
 import { minutosDesdeHoras } from '../estimacion/estimacionFrontend';
@@ -95,7 +96,8 @@ export default function FormularioTarea(props: Props = {}) {
   const editando = props.modo === 'editar';
   const iniciales = props.valoresIniciales;
   const fechaInicial = iniciales ? fechaParaInput(iniciales.fechaLimite) : '';
-  const { vocabulario: v, f, tipo: nombreTipo } = useVocabulario();
+  const { vocabulario: v, f, tipo: nombreTipo, funciones } = useVocabulario();
+  const campoFecha = useRef<HTMLInputElement>(null);
   const [sinHora, establecerSinHora] = useState(iniciales?.horaDefinida === false);
   const [materiaSeleccionada, establecerMateriaSeleccionada] = useState(iniciales?.materiaId ?? '');
   const router = useRouter();
@@ -299,7 +301,8 @@ export default function FormularioTarea(props: Props = {}) {
           </div>
           <div className="min-w-0">
             <label htmlFor={prefijo + '-fechaLimite'} className="text-sm font-semibold">Fecha límite *</label>
-            <input {...accesibilidad('fechaLimite')} name="fechaLimite" defaultValue={fechaInicial.slice(0, 10)} type="date" required className={estiloCampo} />
+            <input {...accesibilidad('fechaLimite')} ref={campoFecha} name="fechaLimite" defaultValue={fechaInicial.slice(0, 10)} type="date" required className={estiloCampo} />
+            {funciones.plazosHabiles && <PlazoHabil alElegir={(fecha) => { if (campoFecha.current) campoFecha.current.value = fecha; }} />}
             {errorCampo('fechaLimite')}
             <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-[#35695D]">
               <input

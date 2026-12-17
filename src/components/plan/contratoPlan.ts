@@ -115,3 +115,6 @@ export async function eliminarPlan(tareaId: string): Promise<number> {
   try { return numero(objeto(datos).eliminados); }
   catch { throw new ErrorPlan(200, 'El plan se eliminó, pero no pude leer el resultado. Vuelve a consultar.'); }
 }
+
+/** Evento de ventana al guardar un plan: es el momento de ofrecer los avisos (ya vio el valor). */
+export const PLAN_GUARDADO = 'orbit:plan-guardado';

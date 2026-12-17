@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { activarAvisos, avisosActivos, avisosDisponibles } from '@/lib/pwa/avisos';
 import { estaInstalada } from './instalacion';
 import { leerAvisos } from '../perfil/contratoAvisos';
+import { PLAN_GUARDADO } from '../plan/contratoPlan';
+import { ORBIT_AGREGADO } from '../ia/CapturaRapida';
+import { useVocabulario } from '../vocabulario/ProveedorVocabulario';
 
 const CLAVE = 'orbit:burbuja-avisos';
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-2';
@@ -27,29 +30,46 @@ function Campana() {
 type Estado = { tipo: 'oculta' } | { tipo: 'pregunta' } | { tipo: 'activando' } | { tipo: 'listo' } | { tipo: 'error'; mensaje: string };
 
 /**
- * «¿Te avisamos antes de estudiar?» — una sola vez, solo en la app instalada y con sesión (va en el layout del dashboard).
- * Aparece ~1,5 s después de cargar, sobre la navegación, y nunca encima de un diálogo abierto.
+ * «¿Te avisamos antes de estudiar?» — una sola vez y con sesión (va en el layout del dashboard). Sale:
+ * - en la app instalada, ~1,5 s después de cargar;
+ * - en cualquier navegador que permita avisos, justo después de guardar un plan o agregar algo (ya vio el valor).
+ * Siempre sobre la navegación y nunca encima de un diálogo abierto.
  */
 export default function BurbujaAvisos() {
   const [estado, establecerEstado] = useState<Estado>({ tipo: 'oculta' });
   const cerrarReloj = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  const { vocabulario: v } = useVocabulario();
+
   useEffect(() => {
-    if (yaSalio() || !estaInstalada() || !avisosDisponibles() || typeof Notification === 'undefined' || Notification.permission !== 'default') return;
+    const puede = () => !yaSalio() && avisosDisponibles() && typeof Notification !== 'undefined' && Notification.permission === 'default';
+    if (!puede()) return;
     const abortar = new AbortController();
-    let reloj: ReturnType<typeof setTimeout>;
+    let reloj: ReturnType<typeof setTimeout> | undefined;
     // Espera a que no haya un diálogo abierto (captura, plan, editar perfil…).
     const mostrar = () => {
       if (document.querySelector('dialog[open]')) { reloj = setTimeout(mostrar, 2000); return; }
       establecerEstado({ tipo: 'pregunta' });
     };
-    reloj = setTimeout(async () => {
-      try {
-        const [{ configurado }, activos] = await Promise.all([leerAvisos(abortar.signal), avisosActivos()]);
-        if (!abortar.signal.aborted && configurado && !activos) mostrar();
-      } catch { /* sin red o sin back: no se pregunta */ }
-    }, 1500);
-    return () => { abortar.abort(); clearTimeout(reloj); clearTimeout(cerrarReloj.current); };
+    const intentar = (espera: number) => {
+      clearTimeout(reloj);
+      reloj = setTimeout(async () => {
+        if (!puede()) return;
+        try {
+          const [{ configurado }, activos] = await Promise.all([leerAvisos(abortar.signal), avisosActivos()]);
+          if (!abortar.signal.aborted && configurado && !activos) mostrar();
+        } catch { /* sin red o sin back: no se pregunta */ }
+      }, espera);
+    };
+    if (estaInstalada()) intentar(1500);
+    const trasValor = () => intentar(600);
+    window.addEventListener(PLAN_GUARDADO, trasValor);
+    window.addEventListener(ORBIT_AGREGADO, trasValor);
+    return () => {
+      abortar.abort(); clearTimeout(reloj); clearTimeout(cerrarReloj.current);
+      window.removeEventListener(PLAN_GUARDADO, trasValor);
+      window.removeEventListener(ORBIT_AGREGADO, trasValor);
+    };
   }, []);
 
   function cerrar() {
@@ -90,9 +110,9 @@ export default function BurbujaAvisos() {
           <div className="flex items-start gap-3">
             <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#234F45]"><Campana /></span>
             <div className="min-w-0 flex-1 pt-0.5">
-              <h2 id="burbuja-avisos" className="text-[15.5px] font-bold leading-snug text-[#263D34]">¿Te avisamos antes de estudiar?</h2>
+              <h2 id="burbuja-avisos" className="text-[15.5px] font-bold leading-snug text-[#263D34]">¿Te avisamos antes de {v.estudiar.toLowerCase()}?</h2>
               <p className="mt-1 text-[13px] leading-snug text-[#647168]">
-                {estado.tipo === 'error' ? estado.mensaje : 'Orbit te avisa 15 min antes de cada bloque y la noche antes de una entrega. Nada más.'}
+                {estado.tipo === 'error' ? estado.mensaje : `Orbit te avisa 15 min antes de cada ${v.bloque.toLowerCase()} y la noche antes de una entrega. Nada más.`}
               </p>
             </div>
             <button type="button" onClick={cerrar} aria-label="Cerrar"

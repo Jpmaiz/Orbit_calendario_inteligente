@@ -52,6 +52,9 @@ export default function FinalInicio({ resultado }: { resultado: ResultadoInicio 
   const enLinea = useEnLinea();
   const router = useRouter();
   const otroModo = modo === 'estudiante' ? 'profesional' : 'estudiante';
+  const recomendado = resultado.recomendacion.modo;
+  const esRecomendado = modo === recomendado;
+  const nombreModo = (m: Modo) => (m === 'profesional' ? 'profesionales' : 'estudiantes');
 
   useEffect(() => {
     montado.current = true;
@@ -86,20 +89,22 @@ export default function FinalInicio({ resultado }: { resultado: ResultadoInicio 
         <ul className="mt-4 space-y-3 text-sm leading-6 text-[#647168]">{resultado.resumen.map((frase, i) => <li key={i}>{frase}</li>)}</ul>
       </div>
       <div className="space-y-4 rounded-3xl border border-[#E3E8DE] bg-[#E7F0E7] p-5">
-        <h2 className="text-xl font-semibold">{resultado.recomendacion.titulo}</h2>
-        <p className="text-sm leading-6 text-[#647168]">{resultado.recomendacion.motivo}</p>
-        <ul className="space-y-2 text-sm leading-6">{resultado.recomendacion.incluye.map((texto, i) => <li key={i} className="flex gap-2">
+        <h2 className="text-xl font-semibold">{esRecomendado ? resultado.recomendacion.titulo : `Elegiste Orbit para ${nombreModo(modo)}`}</h2>
+        <p className="text-sm leading-6 text-[#647168]">{esRecomendado ? resultado.recomendacion.motivo : modo === 'profesional'
+          ? 'Las mismas funciones, con palabras para tu trabajo: proyectos, pendientes y días hábiles.'
+          : 'Las mismas funciones, con palabras para tus estudios: materias, tareas y exámenes.'}</p>
+        {esRecomendado && <ul className="space-y-2 text-sm leading-6">{resultado.recomendacion.incluye.map((texto, i) => <li key={i} className="flex gap-2">
           <span aria-hidden="true" className="text-[#35695D]">✓</span><span>{texto}</span>
-        </li>)}</ul>
+        </li>)}</ul>}
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={cambiando} onClick={() => { if (!cambioEnCurso.current) router.push('/dia'); }} className={principal}>Empezar</button>
           <button type="button" disabled={cambiando || !enLinea} onClick={() => void alternar()}
             className={boton + ' text-[#35695D] underline underline-offset-4'}>
-            {cambiando ? 'Cambiando modo…' : `Prefiero Orbit para ${otroModo === 'profesional' ? 'profesionales' : 'estudiantes'}`}
+            {cambiando ? 'Cambiando modo…' : esRecomendado ? `Prefiero Orbit para ${nombreModo(otroModo)}` : `Volver a Orbit para ${nombreModo(recomendado)} (recomendado)`}
           </button>
         </div>
-        <p role="status" aria-live="polite" className="text-sm text-[#35695D]">
-          {cambiando ? 'Guardando tu modo…' : `Modo elegido: Orbit para ${modo === 'profesional' ? 'profesionales' : 'estudiantes'}.`}
+        <p role="status" aria-live="polite" className="sr-only">
+          {cambiando ? 'Guardando tu modo…' : `Modo elegido: Orbit para ${nombreModo(modo)}.`}
         </p>
         {error && <p role="alert" className="text-sm leading-6 text-[#263D34]">{error}</p>}
         <NecesitasInternet />

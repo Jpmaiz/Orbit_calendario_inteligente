@@ -4,7 +4,7 @@ import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { leerAgenda, type AgendaDia } from '../calendario/agendaDia';
 import { diaEnBolivia, sumarDias } from '../calendario/organizarTareasDia';
-import { cargarPlan, eliminarPlan, guardarPlan, type DatosPlan } from './contratoPlan';
+import { cargarPlan, eliminarPlan, guardarPlan, PLAN_GUARDADO, type DatosPlan } from './contratoPlan';
 import NecesitasInternet from '../pwa/NecesitasInternet';
 import CargaFallida from '../pwa/CargaFallida';
 import { useEnLinea } from '../pwa/useEnLinea';
@@ -166,6 +166,7 @@ export default function PanelPlanEstudio({ tareaId, titulo, horaDefinida = true,
         setDatos({ ...datos, guardado: resultado.bloques, conflictos: [] });
         setBloques([...enCurso, ...resultado.bloques.flatMap((b) => { const e = aEditable(b, dias, 'b' + contador.current++); return e ? [e] : []; })]);
         setPista({ texto: 'Plan guardado. Lo verás en tu día.', ok: true });
+        window.dispatchEvent(new Event(PLAN_GUARDADO));
       } else {
         await eliminarPlan(tareaId);
         if (!montado.current) return;

@@ -1,8 +1,10 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { Suspense } from 'react';
 import AgendaDiaVista from '@/components/calendario/AgendaDiaVista';
 import InsigniaAnimo from '@/components/calendario/InsigniaAnimo';
 import PreguntaAprendizaje from '@/components/aprendizaje/PreguntaAprendizaje';
+import TarjetaSemana from '@/components/resumen/TarjetaSemana';
 import { diaEnBolivia, sumarDias } from '@/components/calendario/organizarTareasDia';
 import { cargarAgenda, cargarTareas } from '@/lib/agenda/consultas';
 import { prisma } from '@/lib/prisma/cliente';
@@ -18,15 +20,16 @@ async function cargarDatosDia() {
       ? user.user_metadata.full_name
       : user?.email?.split('@')[0] ?? 'estudiante';
 
-  if (!user) return { nombre: nombreSesion, fechaActual, usuarioId: null };
+  if (!user) return { nombre: nombreSesion, fechaActual, usuarioId: null, fotoUrl: null };
 
   try {
-    const perfil = await prisma.usuario.findUnique({ where: { id: user.id }, select: { nombre: true, apodo: true } });
+    const perfil = await prisma.usuario.findUnique({ where: { id: user.id }, select: { nombre: true, apodo: true, fotoUrl: true } });
     // El apodo (si lo puso en el perfil) manda; si no, el nombre de registro
-    return { nombre: perfil ? nombreVisible(perfil) : nombreSesion, fechaActual, usuarioId: user.id };
+    const fotoUrl = perfil?.fotoUrl && /^https?:\/\//i.test(perfil.fotoUrl) ? perfil.fotoUrl : null;
+    return { nombre: perfil ? nombreVisible(perfil) : nombreSesion, fechaActual, usuarioId: user.id, fotoUrl };
   } catch {
     console.warn('No se pudo cargar el nombre del perfil.');
-    return { nombre: nombreSesion, fechaActual, usuarioId: user.id };
+    return { nombre: nombreSesion, fechaActual, usuarioId: user.id, fotoUrl: null };
   }
 }
 
@@ -63,7 +66,7 @@ function saludoDe(fecha: Date): string {
 }
 
 export default async function PaginaDia() {
-  const { nombre, fechaActual, usuarioId } = await cargarDatosDia();
+  const { nombre, fechaActual, usuarioId, fotoUrl } = await cargarDatosDia();
   const primero = nombre.trim().split(/\s+/)[0] || 'estudiante';
   const primerNombre = primero.charAt(0).toLocaleUpperCase('es') + primero.slice(1);
   const partes = new Intl.DateTimeFormat('es-BO', { weekday: 'long', day: 'numeric', month: 'short', timeZone: zona }).formatToParts(fechaActual);
@@ -84,11 +87,14 @@ export default async function PaginaDia() {
           </h1>
         </div>
         <Link href="/perfil" aria-label="Tu perfil"
-          className="grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full bg-[#234F45] text-xl font-semibold text-white shadow-[0_0_0_3px_#F6F7F2,0_0_0_4.5px_#CFE2D6] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-4 motion-reduce:transition-none">
+          className="relative grid h-[50px] w-[50px] shrink-0 place-items-center overflow-hidden rounded-full bg-[#234F45] text-xl font-semibold text-white shadow-[0_0_0_3px_#F6F7F2,0_0_0_4.5px_#CFE2D6] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-4 motion-reduce:transition-none">
           {primerNombre.charAt(0)}
+          {/* La inicial queda debajo: si la foto no carga, se sigue viendo */}
+          {fotoUrl && <Image src={fotoUrl} alt="" fill sizes="50px" unoptimized className="object-cover" />}
         </Link>
       </header>
 
+      {usuarioId && <TarjetaSemana soloSiDestacar />}
       {usuarioId && <PreguntaAprendizaje key={usuarioId + ':' + diaEnBolivia(fechaActual)} claveConsulta={usuarioId + ':' + diaEnBolivia(fechaActual)} />}
       {usuarioId
         ? <Suspense fallback={<CargandoDia />}><AgendaConDatos usuarioId={usuarioId} fechaActual={fechaActual} /></Suspense>

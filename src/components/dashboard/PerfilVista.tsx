@@ -22,6 +22,9 @@ import CargaFallida from '../pwa/CargaFallida';
 import InstalarOrbit from '../pwa/InstalarOrbit';
 import TuCalendario from '../perfil/TuCalendario';
 import Avisos from '../perfil/Avisos';
+import HorasSemana from '../perfil/HorasSemana';
+import Interruptor from '../perfil/Interruptor';
+import { useCambiarModo } from '../vocabulario/useCambiarModo';
 
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-2';
 const modulo = 'rounded-[28px] bg-white p-[18px] shadow-[inset_0_0_0_1px_#E3E8DE]';
@@ -51,7 +54,8 @@ export default function PerfilVista({ nombre, apodo = null, correo, fotoUrl = nu
   const materias = useConsulta('/api/materias', leerMateriasPerfil);
   const router = useRouter();
   // undefined = no se editó en esta visita; null = se quitó el apodo
-  const { vocabulario: v, f } = useVocabulario();
+  const { vocabulario: v, f, modo } = useVocabulario();
+  const cambioModo = useCambiarModo();
   const [apodoGuardado, establecerApodoGuardado] = useState<string | null | undefined>(undefined);
   const [editor, establecerEditor] = useState<'nombre' | 'foto' | null>(null);
   const apodoActual = apodoGuardado === undefined ? apodo : apodoGuardado;
@@ -74,6 +78,7 @@ export default function PerfilVista({ nombre, apodo = null, correo, fotoUrl = nu
             <AvatarPerfil nombre={nombreActual} fotoUrl={fotoUrl} pequeno />
           </button>
           <div className="min-w-0 flex-1">
+            {modo === 'profesional' && <p className="mb-1 inline-flex rounded-full bg-[#234F45] px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.04em] text-white">Profesional</p>}
             {nombreVisible ? <p className="truncate text-xl font-bold tracking-[-0.02em] text-[#234F45]">{nombreVisible}</p>
               : <p className="text-sm text-[#647168]">No se pudieron obtener los datos de tu cuenta.</p>}
             {nombreActual?.trim() && (correo || apodoActual) && <p className="mt-0.5 truncate text-[12.5px] text-[#647168]">
@@ -150,7 +155,17 @@ export default function PerfilVista({ nombre, apodo = null, correo, fotoUrl = nu
           </ul>}
         </section>
 
+        <div className="col-span-2"><HorasSemana style={paso(5)} /></div>
+
         <h2 className="orbit-aparece col-span-2 mt-3 px-1 text-[12.5px] font-semibold uppercase tracking-[0.12em] text-[#8A958D]" style={paso(6)}>Ajustes</h2>
+        <section aria-label="Modo de Orbit" className={'orbit-aparece col-span-2 flex flex-col gap-1 ' + modulo} style={paso(6)}>
+          <div className="-mx-2">
+            <Interruptor titulo="Orbit para profesionales" activo={modo === 'profesional'} deshabilitado={cambioModo.cambiando}
+              detalle={modo === 'profesional' ? 'Proyectos, pendientes y días hábiles. Tus datos no cambian.' : 'Para tu trabajo: proyectos, pendientes y días hábiles. Puedes volver cuando quieras.'}
+              alCambiar={() => void cambioModo.cambiar(modo === 'profesional' ? 'estudiante' : 'profesional')} />
+          </div>
+          {cambioModo.error && <p role="alert" className="px-0.5 text-[13px] text-[#647168]">{cambioModo.error}</p>}
+        </section>
         <TuCalendario style={paso(6)} />
         <Avisos style={paso(7)} />
         <InstalarOrbit style={paso(8)} />
