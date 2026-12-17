@@ -33,6 +33,12 @@ tags:
   - name: Materias
   - name: Periodos
     description: Semestres académicos
+  - name: Perfil
+    description: Preguntas iniciales, modo y foto
+  - name: Profesionales
+    description: Días hábiles y horas por proyecto (D30)
+  - name: Cuenta
+    description: Confirmación de correo
 
 paths:
   /api/ia/extraer:
@@ -410,6 +416,108 @@ paths:
       responses:
         "200": { description: text/calendar }
         "404": { description: Token inválido, cambiado o apagado }
+  /api/perfil/inicio:
+    get:
+      tags: [Perfil]
+      summary: Preguntas iniciales, listas para dibujar (D29)
+      responses:
+        "200": { description: "{ inicioListo, preguntas: [{ id, texto, ayuda, tipo, opciones, obligatoria, soloSi, porDefecto }], respuestas | null }" }
+    put:
+      tags: [Perfil]
+      summary: Guardar las respuestas (o saltarlas) y recibir la recomendación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [respuestas]
+                  properties:
+                    respuestas:
+                      type: object
+                      required: [dedicacion]
+                      properties:
+                        dedicacion: { type: string, enum: [estudio, trabajo, ambos] }
+                        area: { type: string, enum: [derecho, salud, ingenieria, negocios, educacion, otra] }
+                        rindeMejor: { type: string, enum: [manana, mediodia, tarde, noche, no_se] }
+                        cuestaMas: { type: string, enum: [manana, mediodia, tarde, noche, no_se] }
+                        desde: { type: string, example: "08:00" }
+                        hasta: { type: string, example: "22:00" }
+                        horasDia: { type: number, example: 4 }
+                        diasLibres: { type: array, items: { type: integer, minimum: 1, maximum: 7 } }
+                        dificultades: { type: array, items: { type: string, enum: [entregas, empezar, organizar, olvidar] } }
+                - type: object
+                  required: [omitir]
+                  properties: { omitir: { type: boolean, const: true } }
+      responses:
+        "200": { description: "{ recomendacion: { modo, titulo, motivo, incluye }, resumen, sugerirAvisos, primerPaso, otrosPasos, modo, vocabulario, funciones } u { inicioListo: true }" }
+        "400": { description: Respuesta inválida }
+  /api/perfil/foto:
+    post:
+      tags: [Perfil]
+      summary: Subir o cambiar la foto de perfil (D31)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [foto]
+              properties: { foto: { type: string, format: binary, description: "JPG, PNG o WEBP, máx. 2 MB" } }
+      responses:
+        "200": { description: "{ fotoUrl }" }
+        "400": { description: Tipo o tamaño no válido }
+        "500": { description: "Falta configurar el bucket \"avatares\" o sus permisos" }
+    delete:
+      tags: [Perfil]
+      summary: Quitar la foto (vuelven las iniciales)
+      responses:
+        "200": { description: "{ fotoUrl: null }" }
+  /api/plazos/habiles:
+    get:
+      tags: [Profesionales]
+      summary: "\"Vence en N días hábiles\" → fecha, sin fines de semana ni feriados de Bolivia (D30)"
+      parameters:
+        - { name: dias, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 365 } }
+        - { name: desde, in: query, required: false, schema: { type: string, example: "2026-12-17" }, description: "Por defecto, hoy" }
+        - { name: departamento, in: query, required: false, schema: { type: string, enum: [cochabamba] } }
+      responses:
+        "200": { description: "{ desde, dias, fecha, fechaTexto, diasCorridos, finesDeSemana, feriados: [{ fecha, nombre }], explicacion, fueraDeCobertura, fechaLimite }" }
+        "400": { description: dias o desde inválidos }
+  /api/horas:
+    get:
+      tags: [Profesionales]
+      summary: Horas de la semana por materia o proyecto, desde los bloques del plan (D30)
+      parameters:
+        - { name: semana, in: query, required: false, schema: { type: string, example: "2026-12-17" }, description: "Cualquier día de la semana; por defecto, la actual" }
+        - { name: formato, in: query, required: false, schema: { type: string, enum: [csv] } }
+      responses:
+        "200": { description: "{ desde, hasta, total: { hechas, planificadas }, porMateria: [{ materiaId, nombre, color, hechas, planificadas }] } o text/csv" }
+  /api/auth/confirmar:
+    get:
+      tags: [Cuenta]
+      summary: Enlace del correo de confirmación (token_hash); redirige a /dia o a /login con el error (D31)
+      security: []
+      parameters:
+        - { name: token_hash, in: query, required: true, schema: { type: string } }
+        - { name: type, in: query, required: true, schema: { type: string, enum: [email, signup, email_change] } }
+      responses:
+        "307": { description: Redirección }
+  /api/auth/reenviar:
+    post:
+      tags: [Cuenta]
+      summary: Reenviar el correo de confirmación (misma respuesta exista o no la cuenta)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email], properties: { email: { type: string, format: email } } }
+      responses:
+        "200": { description: "{ mensaje }" }
+        "400": { description: Correo mal escrito }
+        "429": { description: Esperar un minuto entre correos }
   /api/eventos/{id}/sesion:
     get:
       tags: [Horario]
