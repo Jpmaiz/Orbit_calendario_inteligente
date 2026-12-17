@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import Link from 'next/link';
 import { useState, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
@@ -50,6 +51,7 @@ export default function PerfilVista({ nombre, apodo = null, correo, fotoUrl = nu
   const materias = useConsulta('/api/materias', leerMateriasPerfil);
   const router = useRouter();
   // undefined = no se editó en esta visita; null = se quitó el apodo
+  const { vocabulario: v, f } = useVocabulario();
   const [apodoGuardado, establecerApodoGuardado] = useState<string | null | undefined>(undefined);
   const [editor, establecerEditor] = useState<'nombre' | 'foto' | null>(null);
   const apodoActual = apodoGuardado === undefined ? apodo : apodoGuardado;
@@ -81,13 +83,13 @@ export default function PerfilVista({ nombre, apodo = null, correo, fotoUrl = nu
             className={'min-h-10 shrink-0 rounded-full bg-white px-3.5 text-[13px] font-semibold text-[#234F45] shadow-[0_1px_3px_rgba(35,79,69,.12)] hover:bg-[#F4F8F0] ' + foco}>Editar</button>
         </section>
 
-        {!semestre.carga && <div role="status" className="orbit-aparece col-span-2 flex h-40 items-center justify-center rounded-[28px] text-sm text-[#CFE0D7]" style={{ ...paso(1), background: '#1F4A40' }}>Cargando tu semestre…</div>}
-        {semestre.carga?.error && <CargaFallida texto="No pude cargar tu semestre." recargar={semestre.recargar} className={'col-span-2 ' + modulo} />}
+        {!semestre.carga && <div role="status" className="orbit-aparece col-span-2 flex h-40 items-center justify-center rounded-[28px] text-sm text-[#CFE0D7]" style={{ ...paso(1), background: '#1F4A40' }}>Cargando {f.tuSemestre}…</div>}
+        {semestre.carga?.error && <CargaFallida texto={`No pude cargar ${f.tuSemestre}.`} recargar={semestre.recargar} className={'col-span-2 ' + modulo} />}
         {datosSemestre && (semestreVacio(datosSemestre)
-          ? <section aria-label="Tu semestre a la vista" className="orbit-aparece col-span-2 flex flex-col items-center gap-3 rounded-[28px] px-[22px] py-7 text-center"
+          ? <section aria-label={v.vistaPeriodo} className="orbit-aparece col-span-2 flex flex-col items-center gap-3 rounded-[28px] px-[22px] py-7 text-center"
             style={{ ...paso(1), background: 'radial-gradient(circle at 50% 30%, #2F6656 0, #1F4A40 70%)' }}>
             <svg aria-hidden="true" viewBox="0 0 84 84" className="h-[84px] w-[84px]"><circle cx="42" cy="42" r="34" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="2" strokeDasharray="3 6" /><circle cx="42" cy="8" r="5" fill="#A9CDB9" /></svg>
-            <p className="text-[15px] leading-relaxed text-[#DCEBE2]">Cuando cargues tu horario y tus tareas, aquí verás tu semestre.</p>
+            <p className="text-[15px] leading-relaxed text-[#DCEBE2]">Cuando cargues tu horario y tus {v.tareas.toLowerCase()}, aquí verás {f.tuSemestre}.</p>
           </section>
           : <>
             <RuedaSemestre semestre={datosSemestre} />
@@ -103,11 +105,11 @@ export default function PerfilVista({ nombre, apodo = null, correo, fotoUrl = nu
               </span>
               <span className="flex flex-col">
                 <span className="text-[27px] leading-tight font-bold tracking-[-0.02em] tabular-nums">{datosSemestre.porPlanificarHoras > 0 ? formatearHoras(datosSemestre.porPlanificarHoras) : 'Todo listo'}</span>
-                <span className="text-[13px] text-[#647168]">{datosSemestre.porPlanificarHoras > 0 ? 'reparte el estudio en el mes' : 'tienes todo planificado'}</span>
+                <span className="text-[13px] text-[#647168]">{datosSemestre.porPlanificarHoras > 0 ? `reparte el ${f.estudio} en el mes` : 'tienes todo planificado'}</span>
               </span>
             </Link>
             {examen && <Link href={'/semana?dia=' + diaEnBolivia(examen.fecha)} style={paso(2)}
-              aria-label={`Próximo examen: ${examen.titulo}, ${cuantoFalta(hoy, diaEnBolivia(examen.fecha))}. Ver ese día`}
+              aria-label={`${f.proximoExamen}: ${examen.titulo}, ${cuantoFalta(hoy, diaEnBolivia(examen.fecha))}. Ver ese día`}
               className={'orbit-aparece flex min-h-[116px] flex-col justify-between gap-3.5 rounded-3xl bg-[#FCF2DE] px-4 pb-4 pt-3.5 text-[#4A3810] transition-transform hover:-translate-y-0.5 ' + foco}>
               <span className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-[#916820]">
@@ -131,10 +133,10 @@ export default function PerfilVista({ nombre, apodo = null, correo, fotoUrl = nu
         <LoQueSabe />
 
         <section aria-labelledby="perfil-materias" className={'orbit-aparece col-span-2 flex flex-col gap-3 ' + modulo} style={paso(5)}>
-          <h2 id="perfil-materias" className="text-base font-bold">Materias</h2>
-          {!materias.carga && <p role="status" className="text-sm text-[#647168]">Cargando materias…</p>}
-          {materias.carga?.error && <CargaFallida texto="No se pudieron cargar las materias." recargar={materias.recargar} />}
-          {materias.carga?.datos?.length === 0 && <p className="text-sm leading-relaxed text-[#647168]">Tus materias aparecerán aquí cuando las registres.</p>}
+          <h2 id="perfil-materias" className="text-base font-bold">{v.materias}</h2>
+          {!materias.carga && <p role="status" className="text-sm text-[#647168]">Cargando tus {v.materias.toLowerCase()}…</p>}
+          {materias.carga?.error && <CargaFallida texto={`No se pudieron cargar tus ${v.materias.toLowerCase()}.`} recargar={materias.recargar} />}
+          {materias.carga?.datos?.length === 0 && <p className="text-sm leading-relaxed text-[#647168]">Aquí aparecerán tus {v.materias.toLowerCase()} cuando cargues tu horario.</p>}
           {!!materias.carga?.datos?.length && <ul className="flex flex-wrap gap-2">
             {materias.carga.datos.map((materia) => {
               const pesada = materia.nombre === masPesada;

@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import type { MomentoEnergia, Nivel } from './contratoPerfil';
 
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-2';
@@ -13,11 +14,12 @@ export const SIGUIENTE: Record<Nivel, Nivel> = { alta: 'normal', normal: 'baja',
 
 /** Los 4 momentos del día: un toque cicla Rindes más → Normal → Te cuesta. Lo que queda fuera del horario se ve apagado. */
 export default function MapaEnergia({ momentos, alCambiar, deshabilitado = false }: { momentos: MomentoEnergia[]; alCambiar: (m: MomentoEnergia) => void; deshabilitado?: boolean }) {
+  const { f } = useVocabulario();
   return <div role="group" aria-label="Tu energía en el día" className="grid grid-cols-4 gap-2">
     {momentos.map((m) => {
       const n = NIVEL[m.nivel];
       if (!m.disponible) return <div key={m.momento} className="flex min-h-[104px] flex-col justify-between rounded-2xl bg-[#F3F5F0] p-2.5 text-[#A1AAA3]"
-        aria-label={`${m.nombre}: fuera de tu horario de estudio`}>
+        aria-label={`${m.nombre}: fuera de tu horario de ${f.estudio}`}>
         <span className="text-[13px] font-semibold">{m.nombre}</span>
         <span className="text-[11px] leading-tight">fuera de tu horario</span>
       </div>;

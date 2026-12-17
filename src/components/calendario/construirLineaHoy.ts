@@ -32,7 +32,11 @@ function aMinutos(hora: string): number {
   return h * 60 + m;
 }
 
-export function construirLinea(agenda: AgendaDia, ahora: Date, verPasadas: boolean): Linea {
+/** Palabras según el modo (D30); por defecto, las de estudiante. */
+export type PalabrasLinea = { clase: string; estudio: string; sinClase: string; materia: string };
+const PALABRAS: PalabrasLinea = { clase: 'Clase', estudio: 'Estudio', sinClase: 'Sin clase', materia: 'Materia' };
+
+export function construirLinea(agenda: AgendaDia, ahora: Date, verPasadas: boolean, palabras: PalabrasLinea = PALABRAS): Linea {
   const hoy = diaEnBolivia(ahora);
   const m = minutoBolivia(ahora);
   const horario = horarioDelDia(agenda, new Date(hoy + 'T12:00:00-04:00'));
@@ -50,7 +54,7 @@ export function construirLinea(agenda: AgendaDia, ahora: Date, verPasadas: boole
       const ubicacion = sesion?.ubicacion ?? c.ubicacion, sinClase = !!sesion?.sinClase;
       return {
         clave: 'c' + c.id, tipo: 'clase', ini, fin, titulo: c.titulo, color: c.materia?.color ?? COLOR.clase,
-        etiqueta: sinClase ? 'Sin clase · tiempo libre' : 'Clase' + (ubicacion ? ' · ' + ubicacion : ''), estado: estadoDe(ini, fin), tarea: null,
+        etiqueta: sinClase ? palabras.sinClase + ' · tiempo libre' : palabras.clase + (ubicacion ? ' · ' + ubicacion : ''), estado: estadoDe(ini, fin), tarea: null,
         datos: [...cuando(ini, fin), { k: 'Dura', v: duracion(fin - ini) }], // el aula ya va en la etiqueta
         clase: { id: c.id, horaInicio: c.horaInicio, horaFin: c.horaFin, ubicacion, sinClase, conNotas: c.conNotas || !!sesion?.conNotas },
       };
@@ -68,9 +72,9 @@ export function construirLinea(agenda: AgendaDia, ahora: Date, verPasadas: boole
       const ini = enDia(b.inicio), fin = enDia(b.fin);
       return {
         clave: 'b' + b.id, tipo: 'estudio', ini, fin, titulo: b.tarea.titulo, color: COLOR.estudio,
-        etiqueta: b.tipo === 'repaso' ? 'Repaso' : 'Estudio', estado: estadoDe(ini, fin),
+        etiqueta: b.tipo === 'repaso' ? 'Repaso' : palabras.estudio, estado: estadoDe(ini, fin),
         tarea: { id: b.tarea.id, titulo: b.tarea.titulo, horaDefinida: true },
-        datos: [...cuando(ini, fin), { k: 'Dura', v: duracion(fin - ini) }, ...(b.tarea.materia ? [{ k: 'Materia', v: b.tarea.materia.nombre }] : [])],
+        datos: [...cuando(ini, fin), { k: 'Dura', v: duracion(fin - ini) }, ...(b.tarea.materia ? [{ k: palabras.materia, v: b.tarea.materia.nombre }] : [])],
       };
     }),
     ...agenda.tareas

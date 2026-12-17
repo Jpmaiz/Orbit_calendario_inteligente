@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useEffect, useState, type ReactNode } from 'react';
 import { diaEnBolivia, sumarDias } from './organizarTareasDia';
 import { ANIMO_CAMBIAR, avisarAnimo, enviarAnimo, leerAnimo, NOMBRE_ANIMO, reacomodar, type CambioBloque, type EstadoAnimo, type SugerenciaAnimo } from './contratoAnimo';
@@ -44,6 +45,7 @@ type Paso =
  * lo elegido queda junto a la fecha del saludo (InsigniaAnimo), y tocarlo vuelve a abrir la burbuja.
  */
 export default function ComoEstasHoy({ fechaActual }: { fechaActual: string }) {
+  const { f } = useVocabulario();
   const hoy = diaEnBolivia(new Date(fechaActual));
   const [elegido, establecerElegido] = useState<EstadoAnimo | null>(null);
   const [sugerencia, establecerSugerencia] = useState<SugerenciaAnimo>(null);
@@ -82,7 +84,7 @@ export default function ComoEstasHoy({ fechaActual }: { fechaActual: string }) {
         ? (estado === 'cansado' ? `Te alivié el día: ${cambios[0].titulo} pasa a las ${cuando(cambios[0].a.inicio, hoy)}.` : `Aprovechemos: ${cambios[0].titulo} sube a las ${cuando(cambios[0].a.inicio, hoy)}.`)
         : cambios.length > 1 ? (estado === 'cansado' ? `Te alivié el día: moví ${cambios.length} bloques.` : `Aprovechemos: adelanté ${cambios.length} bloques.`)
           : estado === 'normal' ? 'Perfecto, seguimos con el plan.'
-            : estado === 'energia' ? '¡Bien! Hoy no hay nada que adelantar.' : mensaje ?? 'Tranqui, hoy no hay estudio que mover.';
+            : estado === 'energia' ? '¡Bien! Hoy no hay nada que adelantar.' : mensaje ?? `Tranqui, hoy no hay ${f.estudio} que mover.`;
       establecerPaso({ tipo: 'respuesta', texto, cambios });
     } catch (e) {
       establecerElegido(anterior);

@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import Interruptor from './Interruptor';
 import { useConsulta } from './useConsulta';
@@ -30,6 +31,7 @@ const boton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-fu
  * - Traer de otro calendario (v2.18): abre la hoja de importar y muestra las últimas importaciones con «Deshacer».
  */
 export default function TuCalendario({ style }: { style?: CSSProperties }) {
+  const { vocabulario: v } = useVocabulario();
   const enLinea = useEnLinea();
   const consulta = useConsulta('/api/calendario', leerCalendarioEstado);
   const historial = useConsulta('/api/importar', leerImportaciones);
@@ -110,7 +112,7 @@ export default function TuCalendario({ style }: { style?: CSSProperties }) {
         </span>
         <div className="min-w-0">
           <p className="text-[15px] font-bold leading-snug">Ve Orbit en el calendario que ya usas</p>
-          <p className="mt-0.5 text-[13px] leading-snug text-[#4C5A51]">Clases, exámenes y bloques de estudio en Google Calendar, el iPhone u Outlook. Se actualiza solo.</p>
+          <p className="mt-0.5 text-[13px] leading-snug text-[#4C5A51]">{v.clases}, {v.examenes.toLowerCase()} y {v.bloques.toLowerCase()} en Google Calendar, el iPhone u Outlook. Se actualiza solo.</p>
         </div>
       </div>
       <button type="button" disabled={apagado} onClick={() => void hacer(crearEnlace)}
@@ -135,9 +137,9 @@ export default function TuCalendario({ style }: { style?: CSSProperties }) {
 
       <div className="flex flex-col">
         <p className="px-3.5 pb-1 pt-1 text-[12.5px] font-semibold uppercase tracking-[0.08em] text-[#8A958D]">Qué incluye</p>
-        <Interruptor titulo="Clases" activo={estado.incluye.clases} deshabilitado={apagado} alCambiar={() => alternar('clases')} />
-        <Interruptor titulo="Exámenes, entregas y eventos" activo={estado.incluye.actividades} deshabilitado={apagado} alCambiar={() => alternar('actividades')} />
-        <Interruptor titulo="Bloques de estudio" activo={estado.incluye.estudio} deshabilitado={apagado} alCambiar={() => alternar('estudio')} />
+        <Interruptor titulo={v.clases} activo={estado.incluye.clases} deshabilitado={apagado} alCambiar={() => alternar('clases')} />
+        <Interruptor titulo={`${v.examenes}, entregas y eventos`} activo={estado.incluye.actividades} deshabilitado={apagado} alCambiar={() => alternar('actividades')} />
+        <Interruptor titulo={v.bloques} activo={estado.incluye.estudio} deshabilitado={apagado} alCambiar={() => alternar('estudio')} />
       </div>
 
       {confirmar

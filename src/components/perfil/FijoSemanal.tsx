@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useId, useState } from 'react';
 import { aMinutos, crearCompromisos } from './contratoPerfil';
 import NecesitasInternet from '../pwa/NecesitasInternet';
@@ -19,6 +20,7 @@ const chip = (activo: boolean) => 'min-h-11 rounded-xl px-3 text-[13.5px] font-s
 
 /** «Algo fijo cada semana»: trabajo, gimnasio… con botones y selectores. Se guarda como clase fija sin materia (tiempo ocupado). */
 export default function FijoSemanal() {
+  const { f } = useVocabulario();
   const [abierto, establecerAbierto] = useState(false);
   const enLinea = useEnLinea();
   const [tipo, establecerTipo] = useState('Trabajo');
@@ -36,7 +38,7 @@ export default function FijoSemanal() {
     establecerEstado('guardando');
     const fallidos = await crearCompromisos([{ titulo, diasSemana: dias, hora: desde, horaFin: hasta }]);
     if (fallidos.length) { establecerEstado({ error: navigator.onLine ? 'No pude guardarlo. Inténtalo de nuevo.' : 'Necesitas internet para esto.' }); return; }
-    establecerEstado({ listo: `Listo: «${titulo}» quedó como tiempo ocupado. Orbit no te pondrá estudio ahí.` });
+    establecerEstado({ listo: `Listo: «${titulo}» quedó como tiempo ocupado. Orbit no te pondrá ${f.estudio} ahí.` });
     establecerAbierto(false);
     establecerDias([]);
     establecerOtro('');
@@ -48,7 +50,7 @@ export default function FijoSemanal() {
       <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#EAF1EC] text-lg font-semibold text-[#245B4C]">+</span>
       <span className="flex flex-col">
         <span className="text-[14.5px] font-semibold">Algo fijo cada semana</span>
-        <span className="text-[12.5px] text-[#647168]">Trabajo, gimnasio, deporte… Orbit no pondrá estudio ahí</span>
+        <span className="text-[12.5px] text-[#647168]">Trabajo, gimnasio, deporte… Orbit no pondrá {f.estudio} ahí</span>
       </span>
     </button>
     {typeof estado === 'object' && 'listo' in estado && <p role="status" className="orbit-aparece text-[13px] text-[#1F5D50]">{estado.listo}</p>}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import Link from 'next/link';
 import { minutosDesdeHoras } from '../estimacion/estimacionFrontend';
 import type { Dificultad, TareaConHoraDefinida } from '@/tipos/tarea';
@@ -64,10 +65,7 @@ function leerDuplicado(valor: unknown): valor is { pregunta: string; sugerencias
     'sugerenciasDiferencia' in valor && Array.isArray(valor.sugerenciasDiferencia) &&
     valor.sugerenciasDiferencia.every((opcion: unknown) => typeof opcion === 'string');
 }
-const tipos = [
-  ['tarea', 'Tarea'], ['examen', 'Examen'], ['entrega', 'Entrega'],
-  ['exposicion', 'Exposición'], ['proyecto', 'Proyecto'],
-];
+const tipos = ['tarea', 'examen', 'entrega', 'exposicion', 'proyecto'];
 const prioridades = [['alta', 'Alta'], ['media', 'Media'], ['baja', 'Baja']];
 const estiloCampo = 'mt-2 block min-h-11 w-full min-w-0 rounded-xl border border-[#DCE3D8] bg-[#FAFBF7] px-3.5 py-3 text-sm text-[#263D34] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60';
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-4';
@@ -97,6 +95,7 @@ export default function FormularioTarea(props: Props = {}) {
   const editando = props.modo === 'editar';
   const iniciales = props.valoresIniciales;
   const fechaInicial = iniciales ? fechaParaInput(iniciales.fechaLimite) : '';
+  const { vocabulario: v, f, tipo: nombreTipo } = useVocabulario();
   const [sinHora, establecerSinHora] = useState(iniciales?.horaDefinida === false);
   const [materiaSeleccionada, establecerMateriaSeleccionada] = useState(iniciales?.materiaId ?? '');
   const router = useRouter();
@@ -127,11 +126,11 @@ export default function FormularioTarea(props: Props = {}) {
           signal: controlador.signal, cache: 'no-store',
         });
         const datos: unknown = await respuesta.json();
-        if (!respuesta.ok) throw new Error(mensajeError(datos, 'No se pudieron cargar las materias.'));
+        if (!respuesta.ok) throw new Error(mensajeError(datos, 'No se pudo cargar la lista.'));
         if (!controlador.signal.aborted) establecerMaterias(leerMaterias(datos));
       } catch (fallo) {
         if (!controlador.signal.aborted) {
-          establecerErrorMaterias(esErrorDeRed(fallo) ? 'Sin conexión: no se pudieron cargar las materias.' : fallo instanceof Error ? fallo.message : 'No se pudieron cargar las materias.');
+          establecerErrorMaterias(esErrorDeRed(fallo) ? 'Sin conexión: no se pudo cargar la lista.' : fallo instanceof Error ? fallo.message : 'No se pudo cargar la lista.');
         }
       } finally {
         if (!controlador.signal.aborted) establecerCargandoMaterias(false);
@@ -178,7 +177,7 @@ export default function FormularioTarea(props: Props = {}) {
     const nuevosErrores: Partial<Record<Campo, string>> = {};
     if (!titulo) nuevosErrores.titulo = 'Escribe un título.';
     else if (titulo.length > 200) nuevosErrores.titulo = 'El título debe tener como máximo 200 caracteres.';
-    if (!tipos.some(([valor]) => valor === tipo)) nuevosErrores.tipo = 'Selecciona un tipo de tarea.';
+    if (!tipos.includes(tipo)) nuevosErrores.tipo = `Selecciona un tipo de ${v.tarea.toLowerCase()}.`;
     if (!fechaLocal || Number.isNaN(fechaParaEnvio(fechaLocal, '', tipo, false).getTime())) {
       nuevosErrores.fechaLimite = 'Selecciona una fecha válida.';
     }
@@ -193,7 +192,7 @@ export default function FormularioTarea(props: Props = {}) {
     establecerError(null);
     const primerCampo = Object.keys(nuevosErrores)[0];
     if (primerCampo) {
-      establecerError('Revisa los campos indicados antes de guardar la tarea.');
+      establecerError(`Revisa los campos indicados antes de guardar ${f.laTarea}.`);
       (formulario.elements.namedItem(primerCampo) as HTMLElement | null)?.focus();
       return;
     }
@@ -252,7 +251,7 @@ export default function FormularioTarea(props: Props = {}) {
           establecerErrorTitulo(null);
           return;
         }
-        establecerError(mensajeError(resultado, editando ? 'No se pudieron guardar los cambios. Intenta de nuevo.' : 'No se pudo crear la tarea. Intenta de nuevo.'));
+        establecerError(mensajeError(resultado, editando ? 'No se pudieron guardar los cambios. Intenta de nuevo.' : `No se pudo crear ${f.laTarea}. Intenta de nuevo.`));
         return;
       }
       router.push('/dia');
@@ -283,7 +282,7 @@ export default function FormularioTarea(props: Props = {}) {
     <form onSubmit={enviar} noValidate aria-busy={enviando} className="min-w-0 rounded-[20px] border border-[#E4E8DF] bg-white p-5 shadow-[0_3px_14px_rgba(38,61,52,0.035)] md:p-8">
       <p className="mb-6 text-sm leading-6 text-[#647168]">Los campos con * son obligatorios; los demás son opcionales.</p>
       <fieldset disabled={enviando || duplicado !== null} className="min-w-0 space-y-5">
-        <legend className="sr-only">{editando ? 'Datos de la tarea' : 'Datos de la nueva tarea'}</legend>
+        <legend className="sr-only">{'Datos de ' + f.laTarea}</legend>
         <div>
           <label htmlFor={prefijo + '-titulo'} className="text-sm font-semibold">Título *</label>
           <input {...accesibilidad('titulo')} name="titulo" defaultValue={iniciales?.titulo ?? ''} type="text" required maxLength={200} className={estiloCampo} />
@@ -294,7 +293,7 @@ export default function FormularioTarea(props: Props = {}) {
             <label htmlFor={prefijo + '-tipo'} className="text-sm font-semibold">Tipo *</label>
             <select {...accesibilidad('tipo')} name="tipo" required defaultValue={iniciales?.tipo ?? ''} className={estiloCampo}>
               <option value="" disabled>Selecciona un tipo</option>
-              {tipos.map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}
+              {tipos.map((valor) => <option key={valor} value={valor}>{nombreTipo(valor)}</option>)}
             </select>
             {errorCampo('tipo')}
           </div>
@@ -344,16 +343,16 @@ export default function FormularioTarea(props: Props = {}) {
           <textarea id={prefijo + '-descripcion'} name="descripcion" defaultValue={iniciales?.descripcion ?? ''} rows={4} maxLength={2000} className={estiloCampo + ' resize-y'} />
         </div>
         <div>
-          <label htmlFor={prefijo + '-materiaId'} className="text-sm font-semibold">Materia</label>
+          <label htmlFor={prefijo + '-materiaId'} className="text-sm font-semibold">{v.materia}</label>
           <select id={prefijo + '-materiaId'} name="materiaId" value={materiaSeleccionada} onChange={(evento) => establecerMateriaSeleccionada(evento.target.value)} disabled={cargandoMaterias || !!errorMaterias} aria-describedby={prefijo + '-materias-estado'} className={estiloCampo}>
-            <option value="">Sin materia</option>
+            <option value="">{f.sinMateria}</option>
             {iniciales?.materiaId && !materias.some((materia) => materia.id === iniciales.materiaId) && (
-              <option value={iniciales.materiaId}>{iniciales.materia?.nombre ?? 'Materia actual'}</option>
+              <option value={iniciales.materiaId}>{iniciales.materia?.nombre ?? v.materia + ' actual'}</option>
             )}
             {materias.map((materia) => <option key={materia.id} value={materia.id}>{materia.nombre}</option>)}
           </select>
           <p id={prefijo + '-materias-estado'} role={errorMaterias ? 'alert' : 'status'} className={'mt-2 text-xs leading-5 ' + (errorMaterias ? 'text-[#A34955]' : 'text-[#647168]')}>
-            {cargandoMaterias ? 'Cargando materias…' : errorMaterias ? errorMaterias + (editando ? ' Se conservará la materia actual.' : ' Puedes crear la tarea sin materia.') : materias.length === 0 ? editando ? 'No hay materias disponibles para seleccionar. Puedes conservar la materia actual o elegir Sin materia.' : 'No tienes materias registradas. Puedes crear la tarea sin materia.' : 'Selecciona una materia o deja la tarea sin materia.'}
+            {cargandoMaterias ? `Cargando tus ${v.materias.toLowerCase()}…` : errorMaterias ? errorMaterias + (editando ? ` Se conservará ${f.laMateria} actual.` : ` Puedes crear ${f.laTarea} ${f.sinMateria.toLowerCase()}.`) : materias.length === 0 ? editando ? `Aún no tienes otros ${v.materias.toLowerCase()}. Puedes conservar ${f.laMateria} actual o elegir «${f.sinMateria}».` : `Aún no tienes ${v.materias.toLowerCase()}. Puedes crear ${f.laTarea} ${f.sinMateria.toLowerCase()}.` : `Elige ${f.unaMateria} o deja ${f.laTarea} ${f.sinMateria.toLowerCase()}.`}
           </p>
         </div>
       </fieldset>
@@ -389,10 +388,10 @@ export default function FormularioTarea(props: Props = {}) {
         <NecesitasInternet className="justify-center sm:mr-auto" />
         {enviando ? <span aria-disabled="true" className="inline-flex min-h-11 items-center justify-center rounded-xl px-5 py-3 text-sm text-[#78827B]">Cancelar</span> : <Link href="/dia" className={'inline-flex min-h-11 items-center justify-center rounded-xl px-5 py-3 text-sm font-semibold text-[#35695D] hover:bg-[#E7EDE6] ' + foco}>Cancelar</Link>}
         <button type="submit" disabled={enviando || duplicado !== null || !enLinea} className={'min-h-11 rounded-xl bg-[#234F45] px-6 py-3 text-sm font-semibold text-white hover:bg-[#316457] disabled:opacity-60 ' + (enviando ? 'disabled:cursor-wait ' : 'disabled:cursor-not-allowed ') + foco}>
-          {enviando ? (editando ? 'Guardando cambios…' : 'Creando tarea…') : (editando ? 'Guardar cambios' : 'Crear tarea')}
+          {enviando ? (editando ? 'Guardando cambios…' : `Creando ${v.tarea.toLowerCase()}…`) : (editando ? 'Guardar cambios' : `Crear ${v.tarea.toLowerCase()}`)}
         </button>
       </div>
-      {enviando && <p role="status" className="mt-3 text-sm text-[#35695D]">Guardando tu tarea…</p>}
+      {enviando && <p role="status" className="mt-3 text-sm text-[#35695D]">Guardando {f.tuTarea.toLowerCase()}…</p>}
     </form>
   );
 }

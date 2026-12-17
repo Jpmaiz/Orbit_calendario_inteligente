@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useState, type CSSProperties } from 'react';
 import { diaEnBolivia, yaPaso } from './organizarTareasDia';
 import { formatoHoraBolivia, inicioDiaBolivia, lunesDeSemana, organizarSemana, sumarDias } from './agendaSemana';
@@ -50,6 +51,7 @@ function cuandoTarea(tarea: TareaAgenda, paso: boolean) {
 }
 
 export default function AgendaSemanaVista({ fechaActual, diaInicial = null, tareaInicial = null }: { fechaActual: string; diaInicial?: string | null; tareaInicial?: string | null }) {
+  const { vocabulario: v, f } = useVocabulario();
   const ahora = useAhora();
   const hoy = diaEnBolivia(ahora);
   const [seleccion, establecerSeleccion] = useState(() => {
@@ -76,7 +78,7 @@ export default function AgendaSemanaVista({ fechaActual, diaInicial = null, tare
   // v2.12: un examen con hora y duración va como bloque en la grilla (desde su hora de inicio); el resto, arriba.
   const examenesEnGrilla = todasDelDia.filter((t) => tipoHito(t.tipo) === 'examen' && t.horaDefinida && t.duracionMin);
   const tareasDia = todasDelDia.filter((t) => !examenesEnGrilla.includes(t));
-  const items = dia ? [...itemsDelDia(dia.bloques, dia.fecha, agenda?.sesiones), ...examenesEnGrilla.map((t): ItemDia => {
+  const items = dia ? [...itemsDelDia(dia.bloques, dia.fecha, agenda?.sesiones, f.sinClase), ...examenesEnGrilla.map((t): ItemDia => {
     const ini = minutoBolivia(t.fechaLimite);
     return { clave: 'examen-' + t.id, tipo: 'examen', ini, fin: Math.min(1440, ini + t.duracionMin!), titulo: t.titulo,
       detalle: t.materia?.nombre ?? null, color: t.materia?.color ?? '#C5A355', tareaId: t.id };
@@ -93,7 +95,7 @@ export default function AgendaSemanaVista({ fechaActual, diaInicial = null, tare
   const objetivo = agenda && !pasoDia && !sinEstudio ? proximaParaEstudiar(agenda, ahora) : null;
   const libres = minutosLibres(items, aMinutos(ventana?.desde ?? '07:00'), aMinutos(ventana?.hasta ?? '22:30'));
   const resumen = items.length
-    ? `${items.length} ${items.length === 1 ? 'actividad' : 'actividades'}` + (pasoDia ? '' : sinEstudio ? ' · día sin estudio' : ` · ${duracion(libres)} libres`)
+    ? `${items.length} ${items.length === 1 ? 'actividad' : 'actividades'}` + (pasoDia ? '' : sinEstudio ? ' · día sin ' + f.estudio : ` · ${duracion(libres)} libres`)
     : '';
   const estadoDe = (it: ItemUbicado) => pasoDia || (esHoy && (it.fin ?? it.finVisual) <= minuto) ? 'pasado'
     : esHoy && it.ini <= minuto && minuto < (it.fin ?? it.finVisual) ? 'actual' : 'futuro';
@@ -186,9 +188,9 @@ export default function AgendaSemanaVista({ fechaActual, diaInicial = null, tare
 
       {items.length === 0 && tareasDia.length === 0 && <div className="orbit-aparece space-y-2.5 rounded-[20px] bg-white p-5 shadow-[inset_0_0_0_1px_#E3E8DE]">
         <p className="text-base font-bold">Día libre</p>
-        <p className="text-[13.5px] leading-relaxed text-[#647168]">No tienes nada programado.{objetivo ? ' Si quieres, Orbit te sugiere un rato para estudiar; si no, disfrútalo.' : ' Disfrútalo.'}</p>
+        <p className="text-[13.5px] leading-relaxed text-[#647168]">No tienes nada programado.{objetivo ? ` Si quieres, Orbit te sugiere un rato para ${v.estudiar.toLowerCase()}; si no, disfrútalo.` : ' Disfrútalo.'}</p>
         {objetivo && <button type="button" onClick={() => establecerPlan(objetivo)}
-          className={'min-h-11 rounded-full bg-[#E3EEE6] px-4 text-[13px] font-semibold text-[#1F5D50] hover:bg-[#D7E7DC] ' + foco}>Sugerir un rato de estudio</button>}
+          className={'min-h-11 rounded-full bg-[#E3EEE6] px-4 text-[13px] font-semibold text-[#1F5D50] hover:bg-[#D7E7DC] ' + foco}>Sugerir {f.unRato}</button>}
       </div>}
 
       {seViene.length > 0 && <section aria-labelledby="se-viene" className="space-y-2 pt-1">
@@ -218,6 +220,7 @@ export default function AgendaSemanaVista({ fechaActual, diaInicial = null, tare
 function FranjaLibre({ desde, hasta, ahora, futuro, objetivo, alPlanificar }: {
   desde: number; hasta: number; ahora: number | null; futuro: boolean; objetivo: Plan | null; alPlanificar: (plan: Plan) => void;
 }) {
+  const { vocabulario: v, f } = useVocabulario();
   const dentro = ahora !== null && ahora >= desde && ahora < hasta;
   return <div className="my-0.5 flex items-center gap-2">
     <span aria-hidden="true" className="w-[38px] text-right text-[11px] text-[#A1AAA3]">⋮</span>
@@ -229,8 +232,8 @@ function FranjaLibre({ desde, hasta, ahora, futuro, objetivo, alPlanificar }: {
         </p>
         <p className="text-xs tabular-nums text-[#7A847D]">{hhmm(desde)} – {hhmm(hasta)}</p>
       </div>
-      {futuro && objetivo && <button type="button" onClick={() => alPlanificar(objetivo)} aria-label={'Planificar estudio para ' + objetivo.titulo}
-        className={'min-h-11 shrink-0 rounded-full px-3.5 text-[13px] font-semibold text-[#1F5D50] hover:bg-[#D7E7DC] ' + (dentro ? 'bg-white ' : 'bg-[#F1F4EE] ') + foco}>+ Estudiar</button>}
+      {futuro && objetivo && <button type="button" onClick={() => alPlanificar(objetivo)} aria-label={f.planificar + ' para ' + objetivo.titulo}
+        className={'min-h-11 shrink-0 rounded-full px-3.5 text-[13px] font-semibold text-[#1F5D50] hover:bg-[#D7E7DC] ' + (dentro ? 'bg-white ' : 'bg-[#F1F4EE] ') + foco}>+ {v.estudiar}</button>}
     </div>
   </div>;
 }
@@ -239,6 +242,7 @@ function FranjaLibre({ desde, hasta, ahora, futuro, objetivo, alPlanificar }: {
 function BloqueDia({ item, fecha, estado, minuto, alAbrirPlan, alAbrirTarea }: {
   item: ItemUbicado; fecha: string; estado: 'pasado' | 'actual' | 'futuro'; minuto: number; alAbrirPlan: (plan: Plan) => void; alAbrirTarea: (id: string) => void;
 }) {
+  const { vocabulario: v, f } = useVocabulario();
   const compacto = (item.finVisual - item.ini) * PXM - 4 < 64;
   const sinClase = !!item.clase?.sinClase;
   // «No hay clase» se ve apagada como lo que ya pasó, y nunca como «ahora».
@@ -266,7 +270,7 @@ function BloqueDia({ item, fecha, estado, minuto, alAbrirPlan, alAbrirTarea }: {
       </span>}
     </span>
   </>;
-  const etiqueta = (item.tipo === 'clase' ? 'Clase' : item.tipo === 'evento' ? 'Evento' : item.tipo === 'examen' ? 'Examen' : 'Estudio') + ': ' + item.titulo + ', ' + meta + (actual ? ', ahora' : paso ? ', terminó' : '');
+  const etiqueta = (item.tipo === 'clase' ? v.clase : item.tipo === 'evento' ? 'Evento' : item.tipo === 'examen' ? v.examen : f.Estudio) + ': ' + item.titulo + ', ' + meta + (actual ? ', ahora' : paso ? ', terminó' : '');
   if (item.tipo === 'examen' && item.tareaId) {
     const tareaId = item.tareaId;
     return <button type="button" onClick={() => alAbrirTarea(tareaId)} aria-label={etiqueta}

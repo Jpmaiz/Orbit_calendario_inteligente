@@ -1,3 +1,4 @@
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import type { BloqueSemana } from './agendaSemana';
 import { formatoHoraBolivia, inicioDiaBolivia, sumarDias } from './agendaSemana';
 import type { BloqueEstudioAgenda, TareaAgenda } from './agendaDia';
@@ -23,16 +24,19 @@ export function materiaAportaContexto(titulo: string, materia: string): boolean 
 }
 
 export function LeyendaCalendario() {
+  const { vocabulario: v, f } = useVocabulario();
+  const nombres: Record<string, string> = { clase: v.clases, tarea: v.tareas, estudio: f.Estudio };
   return <ul aria-label="Tipos de actividad" className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#697D72]">
     {tiposActividad.map(({ tipo, nombre, color }) => <li key={tipo} className="flex items-center gap-2">
-      <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />{nombre}
+      <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />{nombres[tipo] ?? nombre}
     </li>)}
   </ul>;
 }
 
 /** Toda la tarjeta se puede tocar para ver la tarea (sin anidar contenido dentro de un botón). */
 function AbrirTarea({ tarea, alAbrir }: { tarea: TareaAgenda; alAbrir: (tarea: TareaAgenda) => void }) {
-  return <button type="button" aria-label={'Ver tarea: ' + tarea.titulo} onClick={() => alAbrir(tarea)}
+  const { vocabulario: v } = useVocabulario();
+  return <button type="button" aria-label={'Ver ' + v.tarea.toLowerCase() + ': ' + tarea.titulo} onClick={() => alAbrir(tarea)}
     className="absolute inset-0 rounded-[20px] hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B]" />;
 }
 
@@ -44,8 +48,9 @@ function MarcaPaso({ tarea }: { tarea: TareaAgenda }) {
 export function TareaSinHora({ tarea, mostrarTipo = true, mostrarHora = true, alAbrir }: {
   tarea: TareaAgenda; mostrarTipo?: boolean; mostrarHora?: boolean; alAbrir?: (tarea: TareaAgenda) => void;
 }) {
+  const { vocabulario: v } = useVocabulario();
   return <article className="relative rounded-[20px] border border-[#DCE9DE] bg-[#F2F7F1] p-4 [overflow-wrap:anywhere]">
-    <p className="text-xs font-semibold uppercase tracking-wider text-[#537663]">{mostrarTipo ? (mostrarHora ? 'Tarea · Hora por definir' : 'Tarea') : (mostrarHora ? 'Hora por definir' : '')}</p>
+    <p className="text-xs font-semibold uppercase tracking-wider text-[#537663]">{mostrarTipo ? (mostrarHora ? v.tarea + ' · Hora por definir' : v.tarea) : (mostrarHora ? 'Hora por definir' : '')}</p>
     <h4 className="mt-1 text-sm font-semibold">{tarea.titulo}</h4>
     {tarea.materia && <p className="mt-1 text-xs text-[#5C7466]">{tarea.materia.nombre}</p>}
     <MarcaPaso tarea={tarea} />
@@ -54,11 +59,12 @@ export function TareaSinHora({ tarea, mostrarTipo = true, mostrarHora = true, al
 }
 
 export function TarjetaEstudio({ bloque, fecha }: { bloque: BloqueEstudioAgenda; fecha?: string }) {
+  const { f } = useVocabulario();
   // Recortar solo la presentación al día visible; conservar los instantes originales.
   const inicio = fecha ? new Date(Math.max(+bloque.inicio, +inicioDiaBolivia(fecha))) : bloque.inicio;
   const fin = fecha ? new Date(Math.min(+bloque.fin, +inicioDiaBolivia(sumarDias(fecha, 1)))) : bloque.fin;
   return <article className="h-full min-w-0 overflow-auto rounded-[20px] border border-[#E0D6EE] border-l-[3px] [border-left-style:dashed] border-l-[#A392C4] bg-[#F2EDF8] p-3 text-[#514369] [overflow-wrap:anywhere]">
-    <p className="text-xs font-semibold uppercase tracking-wider">{bloque.tipo === 'repaso' ? 'Estudio · Repaso' : 'Estudio'}</p>
+    <p className="text-xs font-semibold uppercase tracking-wider">{bloque.tipo === 'repaso' ? f.Estudio + ' · Repaso' : f.Estudio}</p>
     <h4 className="mt-0.5 text-sm font-semibold leading-snug">{bloque.tarea.titulo}</h4>
     <p className="mt-1 text-xs leading-5">
       <time dateTime={inicio.toISOString()}>{formatoHoraBolivia.format(inicio)}</time>
@@ -75,12 +81,13 @@ export function TarjetaEstudio({ bloque, fecha }: { bloque: BloqueEstudioAgenda;
 export function TarjetaActividad({ bloque, mostrarTipo = true, fecha, alAbrirTarea }: {
   bloque: BloqueSemana; mostrarTipo?: boolean; fecha?: string; alAbrirTarea?: (tarea: TareaAgenda) => void;
 }) {
+  const { vocabulario: v } = useVocabulario();
   if (bloque.tipo === 'estudio') return <TarjetaEstudio bloque={bloque.datos} fecha={fecha} />;
   const estilo = tiposActividad.find(({ tipo }) => tipo === bloque.tipo)!;
   const datos = bloque.datos;
   return <article className="relative h-full min-w-0 overflow-auto rounded-[20px] border border-white/80 border-l-[3px] p-3 text-[#294F44] [overflow-wrap:anywhere]"
     style={{ backgroundColor: estilo.fondo, borderLeftColor: datos.materia?.color ?? estilo.color }}>
-    {mostrarTipo && <p className="text-xs font-semibold uppercase tracking-wider opacity-75">{bloque.tipo === 'clase' ? 'Clase' : bloque.tipo === 'evento' ? 'Evento' : 'Tarea'}</p>}
+    {mostrarTipo && <p className="text-xs font-semibold uppercase tracking-wider opacity-75">{bloque.tipo === 'clase' ? v.clase : bloque.tipo === 'evento' ? 'Evento' : v.tarea}</p>}
     <h4 className="mt-0.5 text-sm font-semibold leading-snug">{datos.titulo}</h4>
     <p className="mt-1 text-xs leading-5">
       {bloque.tipo === 'clase' && <>{bloque.datos.horaInicio} – {bloque.datos.horaFin}</>}

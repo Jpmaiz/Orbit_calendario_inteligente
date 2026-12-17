@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import type { ClaseAgenda } from '../calendario/agendaDia';
 import MapaRitmo, { type Ocupado } from './MapaRitmo';
@@ -48,6 +49,7 @@ function Dias({ etiqueta, elegidos, bloqueados = [], tono, alCambiar }: {
  * algo fijo cada semana y el ajuste a mano. Todo con botones y selectores: nada de texto libre sobre ti.
  */
 export default function MiRitmo({ inicial, clases }: { inicial: Ritmo; clases: ClaseAgenda[] }) {
+  const { vocabulario: v, f } = useVocabulario();
   const [ritmo, establecerRitmo] = useState(inicial);
   const confirmado = useRef(inicial);
   const energia = useConsulta('/api/perfil/energia', leerEnergia);
@@ -147,7 +149,7 @@ export default function MiRitmo({ inicial, clases }: { inicial: Ritmo; clases: C
         {momentos.length > 0 && <>
           <MapaEnergia momentos={momentos} deshabilitado={!enLinea} alCambiar={(m) => cambiar({ energia: { [m.momento]: SIGUIENTE[m.nivel] } })} />
           {enLinea
-            ? <p className="text-[12.5px] leading-snug text-[#8A958D]">Toca un momento para cambiarlo. Orbit pone el estudio más exigente donde rindes más.</p>
+            ? <p className="text-[12.5px] leading-snug text-[#8A958D]">Toca un momento para cambiarlo. Orbit pone {f.estudio === 'estudio' ? 'el estudio más exigente' : 'el trabajo más exigente'} donde rindes más.</p>
             : <NecesitasInternet />}
         </>}
       </div>}
@@ -181,19 +183,19 @@ export default function MiRitmo({ inicial, clases }: { inicial: Ritmo; clases: C
 
     {manual && enLinea && <div id={idManual} className="orbit-aparece flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2 text-[14.5px]">
-        <span>Estudio de</span>
-        <select aria-label="Hora de inicio del estudio" value={ritmo.desde} onChange={(e) => cambiar({ desde: e.target.value })} className={campo}>
+        <span>{f.Estudio} de</span>
+        <select aria-label={'Hora de inicio del ' + f.estudio} value={ritmo.desde} onChange={(e) => cambiar({ desde: e.target.value })} className={campo}>
           {HORAS.filter((h) => aMinutos(h) <= hastaMin - 120 || h === ritmo.desde).map((h) => <option key={h} value={h}>{h}</option>)}
         </select>
         <span>a</span>
-        <select aria-label="Hora de fin del estudio" value={ritmo.hasta} onChange={(e) => cambiar({ hasta: e.target.value })} className={campo}>
+        <select aria-label={'Hora de fin del ' + f.estudio} value={ritmo.hasta} onChange={(e) => cambiar({ hasta: e.target.value })} className={campo}>
           {HORAS.filter((h) => aMinutos(h) >= desdeMin + 120 || h === ritmo.hasta).map((h) => <option key={h} value={h}>{h}</option>)}
         </select>
       </div>
 
       <div className="flex items-center gap-2 text-[14.5px]">
         <span>Máximo</span>
-        <div role="group" aria-label="Máximo de horas de estudio por día" className="inline-flex items-center rounded-xl border border-[#DCE3D8] bg-[#FAFBF8]">
+        <div role="group" aria-label={'Máximo de horas de ' + f.estudio + ' por día'} className="inline-flex items-center rounded-xl border border-[#DCE3D8] bg-[#FAFBF8]">
           <button type="button" aria-label="Media hora menos" disabled={ritmo.maxHorasDia <= 1} onClick={() => cambiar({ maxHorasDia: ritmo.maxHorasDia - 0.5 })}
             className={'h-11 w-11 rounded-xl text-xl font-semibold text-[#35695D] disabled:text-[#C2CAC4] ' + foco}>−</button>
           <span aria-live="polite" className="min-w-[54px] text-center font-semibold tabular-nums">{horasTexto(ritmo.maxHorasDia)}</span>
@@ -203,11 +205,11 @@ export default function MiRitmo({ inicial, clases }: { inicial: Ritmo; clases: C
         <span>por día</span>
       </div>
 
-      <Dias etiqueta="Días sin estudio" elegidos={ritmo.diasLibres} tono="oscuro" alCambiar={(lista) => {
-        if (lista.length === 7) { establecerAviso('Deja al menos un día para estudiar.'); return; }
+      <Dias etiqueta={'Días sin ' + f.estudio} elegidos={ritmo.diasLibres} tono="oscuro" alCambiar={(lista) => {
+        if (lista.length === 7) { establecerAviso(`Deja al menos un día para ${v.estudiar.toLowerCase()}.`); return; }
         cambiar({ diasLibres: lista, menosEstudio: ritmo.menosEstudio.filter((d) => !lista.includes(d)) });
       }} />
-      <Dias etiqueta="Días con menos estudio (la mitad)" elegidos={ritmo.menosEstudio} bloqueados={ritmo.diasLibres} tono="suave"
+      <Dias etiqueta={'Días con menos ' + f.estudio + ' (la mitad)'} elegidos={ritmo.menosEstudio} bloqueados={ritmo.diasLibres} tono="suave"
         alCambiar={(lista) => cambiar({ menosEstudio: lista })} />
 
       <button type="button" onClick={() => guardarYa(null)}

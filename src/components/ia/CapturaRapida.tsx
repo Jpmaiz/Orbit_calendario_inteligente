@@ -1,5 +1,6 @@
 'use client';
 
+import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ConfiguracionPeriodo from '../periodos/ConfiguracionPeriodo';
@@ -56,6 +57,7 @@ export default function CapturaRapida({ tituloId, ocupado: bloqueado = false, on
   onOcupadoChange: (ocupado: boolean) => void;
   onCerrar: () => void;
 }) {
+  const { vocabulario: v, f } = useVocabulario();
   const router = useRouter();
   const { datos: datosPeriodos, guardando: guardandoPeriodo, recargar: recargarPeriodos } = usePeriodos();
   const [texto, establecerTexto] = useState('');
@@ -131,7 +133,7 @@ export default function CapturaRapida({ tituloId, ocupado: bloqueado = false, on
     try {
       establecerMaterias(leerMaterias(await consultar('/api/materias')));
     } catch (error) {
-      establecerErrorMaterias(mensajeError(error, 'No se pudieron cargar las materias.'));
+      establecerErrorMaterias(mensajeError(error, 'No se pudo cargar la lista.'));
     } finally {
       materiasEnCurso.current = false;
       establecerCargandoMaterias(false);
@@ -344,7 +346,7 @@ export default function CapturaRapida({ tituloId, ocupado: bloqueado = false, on
   const [titulo, subtitulo] = exito ? ['Listo', 'Ya está en tu semana.']
     : leyendo && archivo ? ['Leyendo tu archivo', 'Unos segundos. La imagen no se guarda.']
     : leyendo ? ['Ordenando lo que escribiste', 'Un momento…']
-    : esHorario ? ['Así queda tu semana', `${clasesHorario} clases · ${materiasHorario} materias · toca una para verla`]
+    : esHorario ? ['Así queda tu semana', `${clasesHorario} ${v.clases.toLowerCase()} · ${materiasHorario} ${v.materias.toLowerCase()} · ${f.tocaUna}`]
     : borrador ? ['Revisa antes de guardar', 'Corrige lo que haga falta. Nada se guarda hasta que confirmes.']
     : ['¿Qué tienes en mente?', 'Escríbelo como se lo dirías a un amigo. Yo lo ordeno.'];
 
@@ -475,7 +477,7 @@ export default function CapturaRapida({ tituloId, ocupado: bloqueado = false, on
         <section className="min-w-0 space-y-4">
           {periodoAplicado && <p role="status" className="rounded-xl bg-[#E7F8EF] p-3 text-xs text-[#1F5D50]">Semestre {periodoAplicado} aplicado a las clases. Se conservaron las fechas que editaste.</p>}
           {faltaPeriodo && <fieldset disabled={enviando !== null} className="min-w-0">
-            <legend className="sr-only">Semestre de las clases</legend>
+            <legend className="sr-only">{f.semestreDeLasClases}</legend>
             {datosPeriodos?.actual ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#EDF4E8] p-3 text-xs text-[#526A5A]">
               <p>¿Estas clases son del semestre {datosPeriodos.actual.nombre}?</p>
               <button type="button" className={botonCaptura} disabled={ocupada} onClick={() => aplicarPeriodo(datosPeriodos.actual!)}>Sí, usarlo</button>
@@ -488,10 +490,10 @@ export default function CapturaRapida({ tituloId, ocupado: bloqueado = false, on
           {borrador.advertencias.length > 0 && <ul className="space-y-1 rounded-xl bg-[#FCF2DE] p-3 text-xs text-[#916820]">
             {borrador.advertencias.map((mensaje, indice) => <li key={indice}>{mensaje}</li>)}
           </ul>}
-          {cargandoMaterias && <p role="status" className="text-xs text-[#657360]">Cargando tus materias…</p>}
+          {cargandoMaterias && <p role="status" className="text-xs text-[#657360]">Cargando tus {v.materias.toLowerCase()}…</p>}
           {errorMaterias && <div className="space-y-2 rounded-xl border border-[#E8D8AF] bg-[#FCF2DE] p-3 text-xs text-[#916820]">
             <p role="alert">Materias: {errorMaterias}</p>
-            <button type="button" disabled={ocupada || cargandoMaterias} className={botonCaptura} onClick={() => void cargarMaterias()}>Volver a cargar materias</button>
+            <button type="button" disabled={ocupada || cargandoMaterias} className={botonCaptura} onClick={() => void cargarMaterias()}>Volver a cargar {v.materias.toLowerCase()}</button>
           </div>}
 
           <fieldset disabled={ocupada} className="min-w-0 space-y-4">
