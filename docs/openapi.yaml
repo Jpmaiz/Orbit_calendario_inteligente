@@ -494,6 +494,12 @@ paths:
         - { name: formato, in: query, required: false, schema: { type: string, enum: [csv] } }
       responses:
         "200": { description: "{ desde, hasta, total: { hechas, planificadas }, porMateria: [{ materiaId, nombre, color, hechas, planificadas }] } o text/csv" }
+  /api/resumen/semana:
+    get:
+      tags: [Perfil]
+      summary: '"Tu semana": qué vence, horas por planificar, tiempo libre y sugerencias con su acción (D32)'
+      responses:
+        "200": { description: "{ desde, hasta, titulo, destacar, frase, semanaPasada, cifras: { vencen, porPlanificarHoras, libresHoras, semanaPasadaHoras }, vencen: [{ id, titulo, tipo, fechaLimite, dia, materia, faltanHoras, conPlan }], sugerencias: [{ id, texto, boton, accion: { tipo, tareaId? } }] }" }
   /api/auth/confirmar:
     get:
       tags: [Cuenta]
