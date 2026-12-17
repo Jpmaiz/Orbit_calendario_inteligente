@@ -3,7 +3,7 @@ import estilos from './auth.module.css';
 import Dodecaedro from '@/components/marca/Dodecaedro';
 
 const slogan = <>Tus actividades, <span>en <em>órbita.</em></span></>;
-const textoApoyo = 'Organiza tareas, clases, estudio y más en un solo lugar.';
+const textoApoyo = 'Clases, proyectos, pendientes y reuniones en un solo lugar.';
 
 export function MarcaOrbit() {
   return <div className={estilos.marca}>
@@ -15,8 +15,8 @@ export function MarcaOrbit() {
 }
 
 function PanelVisualAuth() {
-  return <aside className={estilos.visual} aria-label="Tu espacio académico en ORBIT">
-    <header className={estilos.cabeceraVisual}><MarcaOrbit /><span className={estilos.edicion}>TU ESPACIO ACADÉMICO</span></header>
+  return <aside className={estilos.visual} aria-label="Tu tiempo en ORBIT">
+    <header className={estilos.cabeceraVisual}><MarcaOrbit /><span className={estilos.edicion}>TU TIEMPO, EN ÓRBITA</span></header>
     <div className={estilos.mensajeVisual}>
       <p className={estilos.eyebrow}><span /> UN POCO DE ORDEN. MÁS POSIBILIDADES.</p>
       <h2>{slogan}</h2>
@@ -49,9 +49,9 @@ export default function PresentacionAuth({ tipo, children }: { tipo: 'login' | '
         <div className={estilos.identidadMobile}><MarcaOrbit /><p className={estilos.sloganMobile}>{slogan}</p><p>{textoApoyo}</p></div>
         <div className={estilos.contenido} key={tipo}>
           <div className={estilos.introduccion}>
-            <p className={estilos.paso}>{registro ? 'UN NUEVO COMIENZO' : 'TU SEMESTRE TE ESPERA'}</p>
+            <p className={estilos.paso}>{registro ? 'UN NUEVO COMIENZO' : 'TU SEMANA TE ESPERA'}</p>
             <h1 id="titulo-auth">{registro ? 'Crear cuenta' : 'Iniciar sesión'}</h1>
-            <p>{registro ? 'Empieza a organizar tu semestre con ORBIT.' : 'Continúa organizando tus clases, tareas y estudio.'}</p>
+            <p>{registro ? 'Tres preguntas y ORBIT se ajusta a cómo estudias o trabajas.' : 'Continúa donde lo dejaste: tu semana ya está ordenada.'}</p>
           </div>
           {children}
           <p className={estilos.firma}>Tu tiempo, a tu ritmo.<span aria-hidden="true">✳</span></p>

@@ -1,11 +1,11 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
 import type { Pregunta } from '@/lib/usuarios/inicio';
 
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#35695D] focus-visible:ring-offset-2';
-const opcion = 'flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left text-sm leading-6 motion-safe:transition-colors has-focus-visible:ring-2 has-focus-visible:ring-[#35695D] has-disabled:cursor-not-allowed has-disabled:opacity-50 ';
-const colores = (marcado: boolean) => marcado ? 'border-[#35695D] bg-[#E3EEE6] text-[#263D34]' : 'border-[#E3E8DE] bg-white text-[#647168] hover:bg-[#F6F7F2]';
+const opcion = 'orbit-paso-item flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left text-sm leading-6 motion-safe:transition-[background-color,border-color,color,transform] motion-safe:duration-200 active:scale-[.985] has-focus-visible:ring-2 has-focus-visible:ring-[#35695D] has-disabled:cursor-not-allowed has-disabled:opacity-50 ';
+const colores = (marcado: boolean) => marcado ? 'border-[#35695D] bg-[#E3EEE6] font-semibold text-[#263D34] shadow-[0_6px_18px_-10px_rgba(35,79,69,.45)]' : 'border-[#E3E8DE] bg-white text-[#647168] hover:bg-[#F6F7F2]';
 
 function Icono({ libro }: { libro: boolean }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 shrink-0">
@@ -48,12 +48,12 @@ export default function PreguntaInicio({ pregunta, valor, deshabilitado, onCambi
     return <fieldset disabled={deshabilitado} className="min-w-0 space-y-4">
       <legend className="sr-only">{pregunta.texto}</legend>
       <div className="flex flex-wrap gap-2">
-        {horas.map((hora) => <button key={hora} type="button" aria-pressed={!personalizar && rango.desde === '07:00' && rango.hasta === hora}
+        {horas.map((hora, i) => <button key={hora} type="button" style={{ '--i': i } as CSSProperties} aria-pressed={!personalizar && rango.desde === '07:00' && rango.hasta === hora}
           className={opcion + colores(!personalizar && rango.desde === '07:00' && rango.hasta === hora) + ' disabled:opacity-50 ' + foco}
           onClick={() => { establecerPersonalizar(false); onCambiar({ desde: '07:00', hasta: hora }); }}>Hasta las {hora}</button>)}
       </div>
       <button type="button" aria-expanded={personalizar} aria-controls={id} onClick={() => establecerPersonalizar((v) => !v)}
-        className={'min-h-11 px-2 text-sm font-semibold text-[#35695D] underline underline-offset-4 ' + foco}>Otra hora</button>
+        className={'min-h-11 rounded-xl px-3 text-sm font-semibold text-[#35695D] hover:bg-[#F1F5F0] ' + foco}>{personalizar ? 'Usar una de estas' : 'Otra hora'}</button>
       {personalizar && <div id={id} className="grid min-w-0 grid-cols-2 gap-3">
         {(['desde', 'hasta'] as const).map((extremo) => <label key={extremo} className="min-w-0 space-y-2 text-sm font-medium">
           <span className="block">{extremo === 'desde' ? 'Desde' : 'Hasta'}</span>
@@ -72,9 +72,9 @@ export default function PreguntaInicio({ pregunta, valor, deshabilitado, onCambi
     <legend className="sr-only">{pregunta.texto}</legend>
     {chips && <ArcoDia pregunta={pregunta} valor={valor} />}
     <div className={pregunta.tipo === 'dias' ? 'grid grid-cols-4 gap-2 sm:grid-cols-7' : chips ? 'flex flex-wrap gap-2' : 'space-y-3'}>
-      {pregunta.opciones.map((o) => {
+      {pregunta.opciones.map((o, i) => {
         const marcado = varias ? seleccion.includes(o.valor) : valor === o.valor;
-        return <label key={o.valor} className={opcion + colores(marcado)
+        return <label key={o.valor} style={{ '--i': i } as CSSProperties} className={opcion + colores(marcado)
           + (pregunta.id === 'dedicacion' ? ' min-h-16 w-full rounded-[28px]' : chips ? '' : ' w-full')
           + (pregunta.tipo === 'dias' ? ' flex-col justify-center gap-1 px-1 text-center' : '')}>
           <input type={varias ? 'checkbox' : 'radio'} name={id} value={o.valor} checked={marcado}

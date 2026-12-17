@@ -11,7 +11,7 @@
 .logo { display: grid; place-items: center; height: 38px; width: 38px; border: 1px solid #c8dec642; border-radius: 12px; background: #edf5e610; }
 .logo svg { width: 29px; height: 29px; }
 .edicion { font-size: 8px; letter-spacing: .18em; color: #d0dfd2; }
-.mensajeVisual { position: relative; margin-top: 54px; animation: aparecer 650ms both; }
+.mensajeVisual { position: relative; margin-top: 54px; animation: aparecer 650ms cubic-bezier(.05, .7, .1, 1) both; }
 .eyebrow { display: flex; align-items: center; gap: 8px; font-size: 9px; letter-spacing: .13em; color: #c5d9c6; }
 .eyebrow > span { width: 5px; height: 5px; background: #b7dca9; border-radius: 50%; box-shadow: 0 0 12px #b7dca970; }
 .mensajeVisual h2 { margin: 18px 0 18px; font-size: clamp(40px, 4.3vw, 58px); line-height: 1.08; letter-spacing: -.055em; font-weight: 500; }
@@ -60,15 +60,15 @@
 .identidadMobile { display: none; }
 .identidadMobile > p.sloganMobile { color: #234f45; font-size: 14px; font-weight: 500; }
 .sloganMobile em { font-style: normal; }
-.contenido { width: 100%; max-width: 360px; animation: entrarFormulario 450ms ease-out both; }
-.introduccion { margin-bottom: 29px; animation: aparecer 500ms 40ms both; }
+.contenido { width: 100%; max-width: 360px; animation: entrarFormulario 480ms cubic-bezier(.05, .7, .1, 1) both; }
+.introduccion { margin-bottom: 29px; animation: aparecer 500ms 40ms cubic-bezier(.05, .7, .1, 1) both; }
 .paso { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; color: #6a816e; font-size: 9px; font-weight: 600; letter-spacing: .16em; }
 .paso::before { content: ''; width: 17px; height: 1px; background: #8eaa80; }
 .introduccion h1 { font-size: 34px; font-weight: 600; line-height: 1.2; letter-spacing: -.05em; margin-bottom: 11px; color: #234f45; }
 .introduccion > p:last-child { color: #6c796e; font-size: 13px; line-height: 1.85; max-width: 310px; }
 .formulario { margin-top: 22px; }
 .campos { display: flex; flex-direction: column; gap: 7px; }
-.campo { min-width: 0; animation: aparecer 450ms 90ms both; }
+.campo { min-width: 0; animation: aparecer 450ms 90ms cubic-bezier(.05, .7, .1, 1) both; }
 .campo:nth-child(2) { animation-delay: 140ms; }.campo:nth-child(3) { animation-delay: 190ms; }.campo:nth-child(4) { animation-delay: 240ms; }
 .campo label { display: block; margin-bottom: 7px; color: #3e5749; font-size: 12px; font-weight: 500; transition: color 180ms; }
 .campo:focus-within label { color: #1e6356; }
@@ -89,7 +89,7 @@
 .firma { display: flex; justify-content: center; align-items: center; gap: 9px; margin-top: 32px; color: #7c8976; font-size: 10px; }.firma > span { font-size: 15px; color: #8aa07d; }
 .avisoError, .avisoExito { margin-bottom: 18px; padding: 11px 13px; border-radius: 10px; border: 1px solid #ead6d5; background: #fcf6f5; color: #994a53; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }.avisoExito { border-color: #d5e4cd; background: #eff6e9; color: #35604a; }
 @keyframes aparecer { from { opacity: 0; translate: 0 9px; } to { opacity: 1; translate: 0 0; } }
-@keyframes entrarFormulario { from { opacity: 0; transform: scale(.98) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes entrarFormulario { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes flotar { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
 @keyframes flotarCalendario { 0%, 100% { translate: 0 0; } 50% { translate: 0 5px; } }
 @keyframes rotar { from { transform: rotate(-25deg) scaleY(.7); } to { transform: rotate(335deg) scaleY(.7); } }

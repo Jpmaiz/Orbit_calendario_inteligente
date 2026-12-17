@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { validarRespuestas } from '@/lib/usuarios/inicio';
 import PreguntaInicio from './PreguntaInicio';
@@ -34,6 +34,8 @@ export default function Bienvenida() {
   const [guardadoSinResumen, establecerGuardadoSinResumen] = useState(false);
   const [armado, establecerArmado] = useState(false);
   const [autoAvance, establecerAutoAvance] = useState(false);
+  /** 1 = avanza (entra desde la derecha) · -1 = vuelve (entra desde la izquierda) */
+  const [direccion, establecerDireccion] = useState(1);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   const respuestasActuales = useRef(respuestas);
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -109,7 +111,13 @@ export default function Bienvenida() {
     }
   }
 
-  if (carga.tipo === 'cargando') return <p role="status" className="py-12 text-center text-sm text-[#647168]">Preparando tu bienvenida…</p>;
+  if (carga.tipo === 'cargando') return <div role="status" className="space-y-5 py-2">
+    <span className="sr-only">Preparando tu bienvenida…</span>
+    <div aria-hidden="true" className="h-1.5 animate-pulse rounded-full bg-[#ECEFE7] motion-reduce:animate-none" />
+    <div aria-hidden="true" className="h-8 w-3/4 animate-pulse rounded-lg bg-[#ECEFE7] motion-reduce:animate-none" />
+    <div aria-hidden="true" className="h-16 animate-pulse rounded-[28px] bg-[#F6F7F2] motion-reduce:animate-none" />
+    <div aria-hidden="true" className="h-16 animate-pulse rounded-[28px] bg-[#F6F7F2] motion-reduce:animate-none" />
+  </div>;
   if (carga.tipo === 'error') return <section className="space-y-4">
     <h1 ref={titulo} tabIndex={-1} className="text-2xl font-semibold outline-none">Vamos a intentarlo otra vez</h1>
     <p role="alert" className="text-sm leading-6 text-[#647168]">{carga.mensaje}</p>
@@ -152,7 +160,7 @@ export default function Bienvenida() {
     const siguientes = preguntasVisibles(carga.datos.preguntas, nuevas);
     const indice = siguientes.findIndex((p) => p.id === pregunta.id);
     if (indice === siguientes.length - 1) void guardar({ respuestas: { ...validacion.valor } });
-    else establecerPaso(indice + 1);
+    else { establecerDireccion(1); establecerPaso(indice + 1); }
   }
 
   function seleccionar(nuevo: unknown) {
@@ -179,33 +187,38 @@ export default function Bienvenida() {
   }
 
   return <section className="space-y-6">
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#647168]">
-      <ol aria-label="Progreso de bienvenida" className="flex flex-wrap gap-2">
+    <div className="flex items-center gap-3 text-xs text-[#647168]">
+      <ol aria-label="Progreso de bienvenida" className="flex flex-1 gap-1.5">
         {visibles.map((p, i) => <li key={p.id} aria-current={i === paso ? 'step' : undefined}
-          className={'h-2.5 w-2.5 rounded-full ' + (i <= paso ? 'bg-[#35695D]' : 'bg-[#E3E8DE]')}>
+          className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#E3E8DE]">
+          <span aria-hidden="true" className="block h-full origin-left rounded-full bg-[#35695D] motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-[cubic-bezier(.2,0,0,1)]"
+            style={{ transform: `scaleX(${i <= paso ? 1 : 0})` }} />
           <span className="sr-only">{p.texto}: {i < paso ? 'completada' : i === paso ? 'actual' : 'pendiente'}</span>
         </li>)}
       </ol>
+      <span aria-hidden="true" className="shrink-0 tabular-nums">{paso + 1} de {visibles.length}</span>
       <button type="button" disabled={guardando || !enLinea} onClick={() => void guardar({ omitir: true })}
-        className={boton + ' text-[#35695D] underline underline-offset-4'}>Omitir todo</button>
+        className={boton + ' -mr-3 shrink-0 text-[#647168] hover:text-[#35695D]'}>Omitir</button>
     </div>
     <form onSubmit={enviar} aria-busy={guardando} className="space-y-6">
+      <div key={pregunta.id} className="orbit-paso space-y-6" style={{ '--desde-x': direccion > 0 ? '20px' : '-20px' } as CSSProperties}>
       <header className="space-y-3">
         <h1 ref={titulo} tabIndex={-1} className="text-[26px] leading-tight font-semibold tracking-tight outline-none">{pregunta.texto}</h1>
         {pregunta.ayuda && <p className="text-sm leading-6 text-[#647168]">{pregunta.ayuda}</p>}
       </header>
       <PreguntaInicio key={pregunta.id} pregunta={pregunta} valor={valor}
         deshabilitado={guardando || autoAvance || (pregunta.tipo === 'una' && !enLinea)} onCambiar={seleccionar} />
+      </div>
       {error && <p role="alert" className="rounded-xl border border-[#E3E8DE] bg-[#F6F7F2] p-3 text-sm leading-6 text-[#263D34]">{error}</p>}
       <NecesitasInternet />
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E3E8DE] pt-4">
-        <button type="button" disabled={guardando || paso === 0} className={boton + ' text-[#647168]'}
-          onClick={() => { cancelarAvance(); establecerError(null); establecerPaso((v) => Math.max(0, v - 1)); }}>Atrás</button>
-        <div className="flex flex-wrap gap-2">
+      <div className="flex items-center justify-between gap-2 border-t border-[#E3E8DE] pt-4">
+        <button type="button" disabled={guardando || paso === 0} className={boton + ' -ml-4 shrink-0 text-[#647168] hover:text-[#35695D]' + (paso === 0 ? ' invisible' : '')}
+          onClick={() => { cancelarAvance(); establecerError(null); establecerDireccion(-1); establecerPaso((v) => Math.max(0, v - 1)); }}>Atrás</button>
+        <div className="flex shrink-0 items-center gap-1">
           {!pregunta.obligatoria && <button type="button" disabled={guardando || !enLinea} onClick={() => avanzar(true)}
-            className={boton + ' text-[#35695D] underline underline-offset-4'}>Saltar</button>}
+            className={boton + ' text-[#35695D] hover:bg-[#F1F5F0]'}>Saltar</button>}
           {pregunta.tipo !== 'una' && <button type="submit" disabled={guardando || !enLinea} className={principal}>
-            {guardando ? 'Guardando…' : paso === visibles.length - 1 ? 'Guardar respuestas' : 'Continuar'}
+            {guardando ? 'Guardando…' : paso === visibles.length - 1 ? 'Listo' : 'Continuar'}
           </button>}
         </div>
       </div>

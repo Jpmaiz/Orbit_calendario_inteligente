@@ -62,7 +62,7 @@ function ContenidoFormulario({ registro, errores, onChange, onBlur }: {
   return <>
     <div className={estilos.campos}>
       {registro && campo('nombre', 'Nombre', 'text', '¿Cómo te llamas?', 'name')}
-      {campo('email', 'Correo', 'email', 'tu@universidad.edu', 'email')}
+      {campo('email', 'Correo', 'email', 'tu@correo.com', 'email')}
       {campo('password', 'Contraseña', 'password', registro ? 'Crea tu contraseña' : 'Tu contraseña', registro ? 'new-password' : 'current-password', registro ? 'Usa al menos 6 caracteres.' : undefined, registro ? 6 : undefined)}
       {registro && campo('confirmacion', 'Confirmar contraseña', 'password', 'Escribe tu contraseña otra vez', 'new-password')}
     </div>

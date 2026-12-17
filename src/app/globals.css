@@ -127,9 +127,15 @@ dialog.orbit-hoja[open] { animation: orbit-hoja .42s cubic-bezier(.2, .9, .25, 1
 /* Perfil: las tarjetas suben apenas y aparecen, una tras otra, y se detienen suave (M3 «emphasized decelerate», sin rebote) */
 @keyframes orbit-burbuja { from { opacity: 0; transform: translateY(12px) scale(.985); } }
 .orbit-burbuja { animation: orbit-burbuja .42s cubic-bezier(.05, .7, .1, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+/* Bienvenida: cada pregunta entra desde el lado hacia donde avanzas; las opciones llegan una tras otra; sin rebote */
+@keyframes orbit-paso { from { opacity: 0; transform: translateX(var(--desde-x, 20px)); } }
+.orbit-paso { animation: orbit-paso .42s cubic-bezier(.05, .7, .1, 1) both; }
+.orbit-paso-item { animation: orbit-burbuja .42s cubic-bezier(.05, .7, .1, 1) both; animation-delay: calc(80ms + var(--i, 0) * 45ms); }
+@keyframes orbit-check { from { stroke-dashoffset: 1; } }
+.orbit-check { stroke-dasharray: 1; animation: orbit-check .32s cubic-bezier(.05, .7, .1, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .orbit-rueda, .orbit-burbuja { animation: none; }
+  .orbit-rueda, .orbit-burbuja, .orbit-paso, .orbit-paso-item, .orbit-check { animation: none; }
   .orbit-nav, .orbit-nav *, .orbit-nav-icono { animation: none !important; transition: none !important; }
   .orbit-dia-sube, .orbit-dia-aparece, .orbit-dia-tramo, .orbit-dia-halo, .orbit-dia-llena { animation: none; }
   .orbit-planeta, .orbit-anillo::after, .orbit-scan-v, .orbit-scan-h { animation: none; }
