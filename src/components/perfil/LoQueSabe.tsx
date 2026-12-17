@@ -7,6 +7,7 @@ import { useConsulta } from './useConsulta';
 import CargaFallida from '../pwa/CargaFallida';
 import { useEnLinea } from '../pwa/useEnLinea';
 import { mensajeError } from '../pwa/errorRed';
+import { useVocabulario } from '../vocabulario/ProveedorVocabulario';
 
 const paso = (i: number) => ({ '--i': i }) as CSSProperties;
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-2';
@@ -22,6 +23,7 @@ function IconoFrase({ frase, conociendo }: { frase: string; conociendo: boolean 
 
 /** «Lo que Orbit sabe de ti»: lo aprendido en palabras, sin números, y «Empezar de cero». */
 export default function LoQueSabe() {
+  const { modo } = useVocabulario();
   const { carga, recargar } = useConsulta('/api/perfil/aprendizaje', leerAprendizaje);
   const [estado, establecerEstado] = useState<'nada' | 'confirmar' | 'borrando' | 'listo'>('nada');
   const [error, establecerError] = useState<string | null>(null);
@@ -74,6 +76,6 @@ export default function LoQueSabe() {
           className={'min-h-11 rounded-full px-3 text-[13.5px] font-semibold text-[#35695D] ' + foco}>Cancelar</button>
       </div>
     </div>}
-    {estado === 'listo' && <p role="status" className="orbit-aparece relative text-[13.5px] leading-snug text-[#1F5D50]">Listo: Orbit vuelve a estimar como para un estudiante promedio.</p>}
+    {estado === 'listo' && <p role="status" className="orbit-aparece relative text-[13.5px] leading-snug text-[#1F5D50]">Listo: Orbit vuelve a estimar como para {modo === 'profesional' ? 'una persona promedio' : 'un estudiante promedio'}.</p>}
   </section>;
 }

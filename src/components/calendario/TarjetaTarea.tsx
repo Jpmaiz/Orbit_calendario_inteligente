@@ -228,7 +228,7 @@ export default function TarjetaTarea({ tarea, contexto, alTerminar }: Props) {
           {!pasada ? <button type="button" disabled={ocupada} onClick={() => setPlanAbierto(true)}
             className={'inline-flex min-h-11 items-center gap-2 rounded-[10px] px-2 text-sm font-semibold text-[#35695D] hover:bg-[#F1F5F0] disabled:opacity-50 ' + foco}>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="3" /><path d="M3 9.5h18M8 2.5v4M16 2.5v4M12 13v5M9.5 15.5h5" /></svg>
-            Planificar estudio
+            {f.planificar}
           </button> : <span />}
           {opciones}
         </div>

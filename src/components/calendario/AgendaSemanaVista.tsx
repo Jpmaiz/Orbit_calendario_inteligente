@@ -7,6 +7,7 @@ import { formatoHoraBolivia, inicioDiaBolivia, lunesDeSemana, organizarSemana, s
 import { useAgendaRango } from './useAgendaRango';
 import { useAhora } from './useAhora';
 import SelectorCalendario from './SelectorCalendario';
+import TarjetaSemana from '../resumen/TarjetaSemana';
 import DetalleTarea from './DetalleTarea';
 import PanelPlanEstudio from '../plan/PanelPlanEstudio';
 import type { AgendaDia, TareaAgenda } from './agendaDia';
@@ -106,6 +107,7 @@ export default function AgendaSemanaVista({ fechaActual, diaInicial = null, tare
 
   return <section aria-label="Agenda semanal" className="min-w-0 space-y-4">
     <SelectorCalendario vista="semana" />
+    <TarjetaSemana />
 
     <div className="space-y-2.5">
       <div className="flex items-center gap-1">

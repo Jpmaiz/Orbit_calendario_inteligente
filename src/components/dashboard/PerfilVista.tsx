@@ -2,7 +2,7 @@
 
 import { useVocabulario } from '@/components/vocabulario/ProveedorVocabulario';
 import Link from 'next/link';
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import AvatarPerfil from './AvatarPerfil';
 import EditarPerfil from './EditarPerfil';
@@ -14,7 +14,7 @@ import { cuantoFalta } from '../calendario/hitosCalendario';
 import { formatearHoras } from '../estimacion/estimacionFrontend';
 import { leerMateriasPerfil } from './resumenPerfil';
 import { useConsulta } from '../perfil/useConsulta';
-import { leerPerfilRitmo, leerSemestre, type Semestre } from '../perfil/contratoPerfil';
+import { leerAprendizaje, leerPerfilRitmo, leerSemestre, type Semestre } from '../perfil/contratoPerfil';
 import RuedaSemestre from '../perfil/RuedaSemestre';
 import MiRitmo from '../perfil/MiRitmo';
 import LoQueSabe from '../perfil/LoQueSabe';
@@ -22,7 +22,11 @@ import CargaFallida from '../pwa/CargaFallida';
 import InstalarOrbit from '../pwa/InstalarOrbit';
 import TuCalendario from '../perfil/TuCalendario';
 import Avisos from '../perfil/Avisos';
-import HorasSemana from '../perfil/HorasSemana';
+import HorasSemana, { leerHorasSemana } from '../perfil/HorasSemana';
+import OrbitaPerfil, { type Burbuja } from '../perfil/OrbitaPerfil';
+import { leerCalendarioEstado } from '../perfil/contratoCalendario';
+import { leerAvisos } from '../perfil/contratoAvisos';
+import { avisosActivos, avisosDisponibles } from '@/lib/pwa/avisos';
 import Interruptor from '../perfil/Interruptor';
 import { useCambiarModo } from '../vocabulario/useCambiarModo';
 
@@ -64,6 +68,96 @@ export default function PerfilVista({ nombre, apodo = null, correo, fotoUrl = nu
   const datosSemestre = semestre.carga?.datos ?? null;
   const examen = datosSemestre?.proximoExamen ?? null;
   const masPesada = datosSemestre?.materiaMasPesada?.nombre ?? null;
+  const horas = useConsulta('/api/horas', leerHorasSemana);
+  const calendario = useConsulta('/api/calendario', leerCalendarioEstado);
+  const aprendizaje = useConsulta('/api/perfil/aprendizaje', leerAprendizaje);
+  const [avisos, establecerAvisos] = useState<{ visible: boolean; activos: boolean } | null>(null);
+  useEffect(() => {
+    const abortar = new AbortController();
+    Promise.all([leerAvisos(abortar.signal), avisosActivos().catch(() => false)]).then(([estado, activos]) => {
+      if (abortar.signal.aborted) return;
+      const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      establecerAvisos({ visible: estado.configurado && (avisosDisponibles() || iphone), activos });
+    }, () => { /* sin red: la burbuja de avisos no se muestra */ });
+    return () => abortar.abort();
+  }, []);
+
+  const materiasSeccion = (
+        <section aria-labelledby="perfil-materias" className={'flex flex-col gap-3 ' + modulo}>
+          <h2 id="perfil-materias" className="text-base font-bold">{v.materias}</h2>
+          {!materias.carga && <p role="status" className="text-sm text-[#647168]">Cargando tus {v.materias.toLowerCase()}…</p>}
+          {materias.carga?.error && <CargaFallida texto={`No se pudieron cargar tus ${v.materias.toLowerCase()}.`} recargar={materias.recargar} />}
+          {materias.carga?.datos?.length === 0 && <p className="text-sm leading-relaxed text-[#647168]">Aquí aparecerán tus {v.materias.toLowerCase()} cuando cargues tu horario.</p>}
+          {!!materias.carga?.datos?.length && <ul className="flex flex-wrap gap-2">
+            {materias.carga.datos.map((materia) => {
+              const pesada = materia.nombre === masPesada;
+              return <li key={materia.id} className="inline-flex min-h-10 items-center gap-2 rounded-full py-1 pl-3 pr-3.5 text-[13.5px] font-medium"
+                style={{ background: pesada ? `color-mix(in srgb, ${materia.color} 16%, white)` : '#F3F5F0' }}>
+                <span aria-hidden="true" className="h-[9px] w-[9px] shrink-0 rounded-full" style={{ backgroundColor: materia.color }} />
+                {materia.nombre}
+                {pesada && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold" style={{ color: `color-mix(in srgb, ${materia.color} 60%, #142E27)` }}>más carga</span>}
+              </li>;
+            })}
+          </ul>}
+        </section>
+  );
+  const modoSeccion = (
+        <section aria-labelledby="perfil-modo" className={'flex flex-col gap-2.5 ' + modulo}>
+          <h2 id="perfil-modo" className="px-0.5 text-base font-bold">Cómo usas Orbit</h2>
+          <div className="-mx-2">
+            <Interruptor titulo="Orbit para profesionales" activo={modo === 'profesional'} deshabilitado={cambioModo.cambiando}
+              detalle={modo === 'profesional' ? 'Proyectos, pendientes y días hábiles. Tus datos no cambian.' : 'Para tu trabajo: proyectos, pendientes y días hábiles. Puedes volver cuando quieras.'}
+              alCambiar={() => void cambioModo.cambiar(modo === 'profesional' ? 'estudiante' : 'profesional')} />
+          </div>
+          {cambioModo.error && <p role="alert" className="px-0.5 text-[13px] text-[#647168]">{cambioModo.error}</p>}
+        </section>
+  );
+
+  const ritmo = perfil.carga?.datos?.ritmo ?? null;
+  const listaMaterias = materias.carga?.datos ?? [];
+  const totalHoras = horas.carga?.datos?.total ?? null;
+  const decimal = (n: number) => n.toLocaleString('es-BO', { maximumFractionDigits: 1 });
+  const icono = (d: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">{d}</svg>;
+  const cargando = <p role="status" className={'text-sm text-[#647168] ' + modulo}>Cargando…</p>;
+
+  const burbujas: Burbuja[] = [
+    {
+      id: 'ritmo', titulo: 'Mi ritmo', valor: ritmo ? `${ritmo.desde.replace(/^0/, '')}–${ritmo.hasta.replace(/^0/, '')}` : '…',
+      tono: { fondo: '#DDEBE2', tinta: '#35695D' }, icono: icono(<><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>),
+      contenido: () => perfil.carga?.error ? <CargaFallida texto="No pude cargar tu ritmo." recargar={perfil.recargar} className={modulo} />
+        : perfil.carga?.datos ? <MiRitmo inicial={perfil.carga.datos.ritmo} clases={agenda.agenda?.clases ?? []} /> : cargando,
+    },
+    {
+      id: 'materias', titulo: v.materias, valor: materias.carga?.datos ? String(listaMaterias.length) : '…', puntos: listaMaterias.map((m) => m.color),
+      tono: { fondo: '#DCEDEF', tinta: '#2F7A80' }, icono: icono(<><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z" /><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13Z" /></>),
+      contenido: () => materiasSeccion,
+    },
+    {
+      id: 'horas', titulo: 'Horas planificadas esta semana', valor: totalHoras ? `${decimal(totalHoras.planificadas)} h` : '…',
+      tono: { fondo: '#F6EBD3', tinta: '#916820' }, icono: icono(<><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>),
+      contenido: () => <HorasSemana />,
+    },
+    {
+      id: 'sabe', titulo: 'Lo que Orbit sabe', valor: aprendizaje.carga?.datos ? (aprendizaje.carga.datos.frases.length ? `${aprendizaje.carga.datos.frases.length} ${aprendizaje.carga.datos.frases.length === 1 ? 'cosa' : 'cosas'}` : 'Aprendiendo') : '…',
+      tono: { fondo: '#E9E4F4', tinta: '#6C5FC7' }, icono: icono(<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z" />),
+      contenido: () => <LoQueSabe />,
+    },
+    {
+      id: 'calendario', titulo: 'Calendario', valor: calendario.carga?.datos ? (calendario.carga.datos.activo ? 'Conectado' : 'Sin conectar') : '…',
+      tono: { fondo: '#E1ECE6', tinta: '#1F5D50' }, icono: icono(<><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>),
+      contenido: () => <TuCalendario />,
+    },
+    ...(avisos?.visible ? [{
+      id: 'avisos', titulo: 'Avisos', valor: avisos.activos ? 'Activos' : 'Apagados',
+      tono: { fondo: '#E4EBF6', tinta: '#3E6A99' }, icono: icono(<><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5Z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></>),
+      contenido: () => <Avisos />,
+    } satisfies Burbuja] : []),
+    {
+      id: 'modo', titulo: 'Cómo usas Orbit', valor: modo === 'profesional' ? 'Profesional' : 'Estudiante', enAnillo: false,
+      tono: { fondo: '#E3EEE6', tinta: '#1F5D50' }, icono: icono(<><circle cx="12" cy="12" r="3" /><circle cx="12" cy="12" r="8.5" strokeDasharray="2 3" /></>),
+      contenido: () => modoSeccion,
+    },
+  ];
 
   return (
     <div className="mx-auto max-w-xl space-y-4 pt-1 [overflow-wrap:anywhere]">
@@ -72,22 +166,25 @@ export default function PerfilVista({ nombre, apodo = null, correo, fotoUrl = nu
         <span aria-hidden="true" className="text-[#35695D]"><Dodecaedro className="h-8 w-8" girando /></span>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <section aria-label="Datos del perfil" className="orbit-aparece col-span-2 flex items-center gap-3.5 rounded-[26px] p-4" style={{ ...paso(0), background: 'linear-gradient(135deg, #E3EEDD, #F4F8F0 55%, #E2EEE8)' }}>
+      <OrbitaPerfil burbujas={burbujas} cabecera={(abrir) =>
+        <div aria-label="Datos del perfil" className="orbit-burbuja flex items-center gap-3.5 rounded-[26px] p-4" style={{ ...paso(0), background: 'linear-gradient(135deg, #E3EEDD, #F4F8F0 55%, #E2EEE8)' }}>
           <button type="button" onClick={() => establecerEditor('foto')} aria-label="Editar foto de perfil" className={'shrink-0 rounded-full ' + foco}>
             <AvatarPerfil nombre={nombreActual} fotoUrl={fotoUrl} pequeno />
           </button>
           <div className="min-w-0 flex-1">
-            {modo === 'profesional' && <p className="mb-1 inline-flex rounded-full bg-[#234F45] px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.04em] text-white">Profesional</p>}
             {nombreVisible ? <p className="truncate text-xl font-bold tracking-[-0.02em] text-[#234F45]">{nombreVisible}</p>
               : <p className="text-sm text-[#647168]">No se pudieron obtener los datos de tu cuenta.</p>}
-            {nombreActual?.trim() && (correo || apodoActual) && <p className="mt-0.5 truncate text-[12.5px] text-[#647168]">
-              {[apodoActual?.trim() ? nombre : null, correo].filter(Boolean).join(' · ')}</p>}
+            <button type="button" onClick={(e) => abrir('modo', e.currentTarget)} aria-haspopup="dialog" aria-label={`Modo: ${modo === 'profesional' ? 'Profesional' : 'Estudiante'}. Cambiar`}
+              className={'-ml-1 mt-0.5 inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-full bg-white/80 px-2.5 text-[12px] font-semibold text-[#1F5D50] shadow-[inset_0_0_0_1px_#CFE2D6] hover:bg-white ' + foco}>
+              {modo === 'profesional' ? 'Profesional' : 'Estudiante'}
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-3 w-3"><path d="m8 10 4 4 4-4" /></svg>
+            </button>
           </div>
           <button type="button" onClick={() => establecerEditor('nombre')}
             className={'min-h-10 shrink-0 rounded-full bg-white px-3.5 text-[13px] font-semibold text-[#234F45] shadow-[0_1px_3px_rgba(35,79,69,.12)] hover:bg-[#F4F8F0] ' + foco}>Editar</button>
-        </section>
+        </div>} />
 
+      <div className="grid grid-cols-2 gap-3">
         {!semestre.carga && <div role="status" className="orbit-aparece col-span-2 flex h-40 items-center justify-center rounded-[28px] text-sm text-[#CFE0D7]" style={{ ...paso(1), background: '#1F4A40' }}>Cargando {f.tuSemestre}…</div>}
         {semestre.carga?.error && <CargaFallida texto={`No pude cargar ${f.tuSemestre}.`} recargar={semestre.recargar} className={'col-span-2 ' + modulo} />}
         {datosSemestre && (semestreVacio(datosSemestre)
@@ -131,43 +228,6 @@ export default function PerfilVista({ nombre, apodo = null, correo, fotoUrl = nu
             </Link>}
           </>)}
 
-        {!perfil.carga && <div role="status" className={'col-span-2 text-sm text-[#647168] ' + modulo}>Cargando tu ritmo…</div>}
-        {perfil.carga?.error && <CargaFallida texto="No pude cargar tu ritmo." recargar={perfil.recargar} className={'col-span-2 ' + modulo} />}
-        {perfil.carga?.datos && <MiRitmo inicial={perfil.carga.datos.ritmo} clases={agenda.agenda?.clases ?? []} />}
-
-        <LoQueSabe />
-
-        <section aria-labelledby="perfil-materias" className={'orbit-aparece col-span-2 flex flex-col gap-3 ' + modulo} style={paso(5)}>
-          <h2 id="perfil-materias" className="text-base font-bold">{v.materias}</h2>
-          {!materias.carga && <p role="status" className="text-sm text-[#647168]">Cargando tus {v.materias.toLowerCase()}…</p>}
-          {materias.carga?.error && <CargaFallida texto={`No se pudieron cargar tus ${v.materias.toLowerCase()}.`} recargar={materias.recargar} />}
-          {materias.carga?.datos?.length === 0 && <p className="text-sm leading-relaxed text-[#647168]">Aquí aparecerán tus {v.materias.toLowerCase()} cuando cargues tu horario.</p>}
-          {!!materias.carga?.datos?.length && <ul className="flex flex-wrap gap-2">
-            {materias.carga.datos.map((materia) => {
-              const pesada = materia.nombre === masPesada;
-              return <li key={materia.id} className="inline-flex min-h-10 items-center gap-2 rounded-full py-1 pl-3 pr-3.5 text-[13.5px] font-medium"
-                style={{ background: pesada ? `color-mix(in srgb, ${materia.color} 16%, white)` : '#F3F5F0' }}>
-                <span aria-hidden="true" className="h-[9px] w-[9px] shrink-0 rounded-full" style={{ backgroundColor: materia.color }} />
-                {materia.nombre}
-                {pesada && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold" style={{ color: `color-mix(in srgb, ${materia.color} 60%, #142E27)` }}>más carga</span>}
-              </li>;
-            })}
-          </ul>}
-        </section>
-
-        <div className="col-span-2"><HorasSemana style={paso(5)} /></div>
-
-        <h2 className="orbit-aparece col-span-2 mt-3 px-1 text-[12.5px] font-semibold uppercase tracking-[0.12em] text-[#8A958D]" style={paso(6)}>Ajustes</h2>
-        <section aria-label="Modo de Orbit" className={'orbit-aparece col-span-2 flex flex-col gap-1 ' + modulo} style={paso(6)}>
-          <div className="-mx-2">
-            <Interruptor titulo="Orbit para profesionales" activo={modo === 'profesional'} deshabilitado={cambioModo.cambiando}
-              detalle={modo === 'profesional' ? 'Proyectos, pendientes y días hábiles. Tus datos no cambian.' : 'Para tu trabajo: proyectos, pendientes y días hábiles. Puedes volver cuando quieras.'}
-              alCambiar={() => void cambioModo.cambiar(modo === 'profesional' ? 'estudiante' : 'profesional')} />
-          </div>
-          {cambioModo.error && <p role="alert" className="px-0.5 text-[13px] text-[#647168]">{cambioModo.error}</p>}
-        </section>
-        <TuCalendario style={paso(6)} />
-        <Avisos style={paso(7)} />
         <InstalarOrbit style={paso(8)} />
       </div>
 
