@@ -13,6 +13,7 @@ import NecesitasInternet from '../pwa/NecesitasInternet';
 import { useEnLinea } from '../pwa/useEnLinea';
 import { mensajeError } from '../pwa/errorRed';
 import FinalInicio from './FinalInicio';
+import ArmandoInicio from './ArmandoInicio';
 
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#28746B] focus-visible:ring-offset-2';
 const boton = 'inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ' + foco;
@@ -31,6 +32,10 @@ export default function Bienvenida() {
   const [error, establecerError] = useState<string | null>(null);
   const [resultado, establecerResultado] = useState<ResultadoInicio | null>(null);
   const [guardadoSinResumen, establecerGuardadoSinResumen] = useState(false);
+  const [armado, establecerArmado] = useState(false);
+  const [autoAvance, establecerAutoAvance] = useState(false);
+  const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const respuestasActuales = useRef(respuestas);
   const titulo = useRef<HTMLHeadingElement>(null);
   const enCurso = useRef(false);
   const solicitud = useRef<AbortController | null>(null);
@@ -44,6 +49,7 @@ export default function Bienvenida() {
         if (!respuesta.ok) throw new Error(mensajeInicio(datos, 'No se pudieron cargar las preguntas.'));
         const inicio = leerInicio(datos);
         if (controlador.signal.aborted) return;
+        respuestasActuales.current = inicio.respuestas;
         establecerRespuestas(inicio.respuestas);
         establecerCarga({ tipo: 'lista', datos: inicio });
       } catch (fallo) {
@@ -53,11 +59,21 @@ export default function Bienvenida() {
     return () => controlador.abort();
   }, [revision]);
 
-  useEffect(() => () => solicitud.current?.abort(), []);
+  useEffect(() => () => {
+    solicitud.current?.abort();
+    if (temporizador.current !== null) clearTimeout(temporizador.current);
+  }, []);
+
+  function cancelarAvance() {
+    if (temporizador.current !== null) clearTimeout(temporizador.current);
+    temporizador.current = null;
+    establecerAutoAvance(false);
+  }
   useEffect(() => { titulo.current?.focus(); }, [paso, resultado, carga.tipo]);
 
   async function guardar(body: { respuestas: Record<string, unknown> } | { omitir: true }) {
     if (enCurso.current || !enLinea || guardadoSinResumen) return;
+    cancelarAvance();
     enCurso.current = true;
     establecerGuardando(true);
     establecerError(null);
@@ -104,7 +120,8 @@ export default function Bienvenida() {
     <Link href="/dia" className={boton + ' text-[#35695D]'}>Volver a mi día</Link>
   </section>;
 
-  if (resultado) return <FinalInicio resultado={resultado} />;
+  if (resultado) return armado ? <FinalInicio resultado={resultado} />
+    : <ArmandoInicio resumen={resultado.resumen} onTerminar={() => establecerArmado(true)} />;
 
   if (carga.datos.inicioListo || guardadoSinResumen) return <section className="space-y-4">
     <h1 ref={titulo} tabIndex={-1} className="text-2xl font-semibold outline-none">Tu inicio está guardado</h1>
@@ -117,20 +134,43 @@ export default function Bienvenida() {
   if (!pregunta) return <p role="alert">No se pudo leer la siguiente pregunta. Vuelve a cargar la página.</p>;
   const valor = valorPregunta(pregunta, respuestas);
 
-  function avanzar(saltar: boolean) {
+  function avanzar(saltar: boolean, actuales = respuestasActuales.current) {
+    cancelarAvance();
     if (enCurso.current || carga.tipo !== 'lista' || !pregunta) return;
-    let nuevas = saltar ? sinRespuesta(respuestas, pregunta) : { ...respuestas };
+    const valorActual = valorPregunta(pregunta, actuales);
+    let nuevas = saltar ? sinRespuesta(actuales, pregunta) : { ...actuales };
     if (!saltar) {
-      if (pregunta.id === 'horario' && typeof valor === 'object' && valor !== null) Object.assign(nuevas, valor);
-      else if (valor !== undefined && valor !== null) nuevas[pregunta.id] = valor;
+      if (pregunta.tipo === 'rango_horas' && typeof valorActual === 'object' && valorActual !== null) Object.assign(nuevas, valorActual);
+      else if (valorActual !== undefined && valorActual !== null) nuevas[pregunta.id] = valorActual;
     }
     nuevas = limpiarCondicionales(carga.datos.preguntas, nuevas);
     const validacion = validarRespuestas(nuevas);
     if (!validacion.ok) { establecerError(validacion.error); return; }
     establecerError(null);
+    respuestasActuales.current = nuevas;
     establecerRespuestas(nuevas);
-    if (paso === visibles.length - 1) void guardar({ respuestas: { ...validacion.valor } });
-    else establecerPaso((v) => v + 1);
+    const siguientes = preguntasVisibles(carga.datos.preguntas, nuevas);
+    const indice = siguientes.findIndex((p) => p.id === pregunta.id);
+    if (indice === siguientes.length - 1) void guardar({ respuestas: { ...validacion.valor } });
+    else establecerPaso(indice + 1);
+  }
+
+  function seleccionar(nuevo: unknown) {
+    if (!pregunta || carga.tipo !== 'lista' || enCurso.current || temporizador.current !== null) return;
+    establecerError(null);
+    const actuales = respuestasActuales.current;
+    const nuevas = limpiarCondicionales(carga.datos.preguntas,
+      pregunta.tipo === 'rango_horas' && typeof nuevo === 'object' && nuevo !== null
+        ? { ...actuales, ...nuevo } : { ...actuales, [pregunta.id]: nuevo });
+    respuestasActuales.current = nuevas;
+    establecerRespuestas(nuevas);
+    if (pregunta.tipo === 'una') {
+      establecerAutoAvance(true);
+      temporizador.current = setTimeout(() => {
+        temporizador.current = null;
+        avanzar(false, nuevas);
+      }, 250);
+    }
   }
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
@@ -140,33 +180,33 @@ export default function Bienvenida() {
 
   return <section className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#647168]">
-      <span aria-live="polite">Pregunta {paso + 1} de {visibles.length}</span>
+      <ol aria-label="Progreso de bienvenida" className="flex flex-wrap gap-2">
+        {visibles.map((p, i) => <li key={p.id} aria-current={i === paso ? 'step' : undefined}
+          className={'h-2.5 w-2.5 rounded-full ' + (i <= paso ? 'bg-[#35695D]' : 'bg-[#E3E8DE]')}>
+          <span className="sr-only">{p.texto}: {i < paso ? 'completada' : i === paso ? 'actual' : 'pendiente'}</span>
+        </li>)}
+      </ol>
       <button type="button" disabled={guardando || !enLinea} onClick={() => void guardar({ omitir: true })}
         className={boton + ' text-[#35695D] underline underline-offset-4'}>Omitir todo</button>
     </div>
-    <progress value={paso + 1} max={visibles.length} aria-label="Progreso de bienvenida" className="h-1.5 w-full accent-[#35695D]" />
     <form onSubmit={enviar} aria-busy={guardando} className="space-y-6">
       <header className="space-y-3">
         <h1 ref={titulo} tabIndex={-1} className="text-[26px] leading-tight font-semibold tracking-tight outline-none">{pregunta.texto}</h1>
         {pregunta.ayuda && <p className="text-sm leading-6 text-[#647168]">{pregunta.ayuda}</p>}
       </header>
-      <PreguntaInicio key={pregunta.id} pregunta={pregunta} valor={valor} deshabilitado={guardando}
-        onCambiar={(nuevo) => {
-          establecerError(null);
-          establecerRespuestas((actuales) => pregunta.id === 'horario' && typeof nuevo === 'object' && nuevo !== null
-            ? { ...actuales, ...nuevo } : { ...actuales, [pregunta.id]: nuevo });
-        }} />
+      <PreguntaInicio key={pregunta.id} pregunta={pregunta} valor={valor}
+        deshabilitado={guardando || autoAvance || (pregunta.tipo === 'una' && !enLinea)} onCambiar={seleccionar} />
       {error && <p role="alert" className="rounded-xl border border-[#E3E8DE] bg-[#F6F7F2] p-3 text-sm leading-6 text-[#263D34]">{error}</p>}
       <NecesitasInternet />
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E3E8DE] pt-4">
         <button type="button" disabled={guardando || paso === 0} className={boton + ' text-[#647168]'}
-          onClick={() => { establecerError(null); establecerPaso((v) => Math.max(0, v - 1)); }}>Atrás</button>
+          onClick={() => { cancelarAvance(); establecerError(null); establecerPaso((v) => Math.max(0, v - 1)); }}>Atrás</button>
         <div className="flex flex-wrap gap-2">
           {!pregunta.obligatoria && <button type="button" disabled={guardando || !enLinea} onClick={() => avanzar(true)}
             className={boton + ' text-[#35695D] underline underline-offset-4'}>Saltar</button>}
-          <button type="submit" disabled={guardando || !enLinea} className={principal}>
+          {pregunta.tipo !== 'una' && <button type="submit" disabled={guardando || !enLinea} className={principal}>
             {guardando ? 'Guardando…' : paso === visibles.length - 1 ? 'Guardar respuestas' : 'Continuar'}
-          </button>
+          </button>}
         </div>
       </div>
       <p role="status" aria-live="polite" className="text-sm text-[#647168]">{guardando ? 'Guardando tus preferencias…' : ''}</p>
