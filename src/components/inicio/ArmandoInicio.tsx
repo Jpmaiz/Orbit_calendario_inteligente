@@ -17,9 +17,9 @@ export default function ArmandoInicio({ resumen, onTerminar }: { resumen: string
     if (preferencia.matches || resumen.length === 0) {
       timers.push(setTimeout(completar, 0));
     } else {
-      const intervalo = Math.min(500, 2300 / resumen.length);
+      const intervalo = Math.min(500, 1800 / resumen.length);
       resumen.forEach((_, i) => timers.push(setTimeout(() => establecerMarcadas(i + 1), intervalo * (i + 1))));
-      timers.push(setTimeout(() => terminar.current(), Math.min(2500, intervalo * resumen.length + 200)));
+      timers.push(setTimeout(() => terminar.current(), Math.min(2000, intervalo * resumen.length + 200)));
     }
     const cambiar = () => { if (preferencia.matches) completar(); };
     preferencia.addEventListener('change', cambiar);
