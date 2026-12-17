@@ -29,6 +29,8 @@ export default function FinalInicio({ resultado }: { resultado: ResultadoInicio 
   const router = useRouter();
   const recomendado = resultado.recomendacion.modo;
   const alternativo = recomendado === 'estudiante' ? 'profesional' : 'estudiante';
+  // Los pasos del modo elegido (si el back no los manda por modo, los de la recomendación)
+  const { primerPaso, otrosPasos } = resultado.pasos?.[modo] ?? resultado;
 
   useEffect(() => {
     montado.current = true;
@@ -82,9 +84,9 @@ export default function FinalInicio({ resultado }: { resultado: ResultadoInicio 
       <div className="space-y-3 text-sm leading-6 text-[#647168]">
         <h2 className="font-semibold text-[#263D34]">Tu primer paso</h2>
         <button type="button" disabled={cambiando || !enLinea} className={principal + ' min-h-14 w-full text-base'}
-          onClick={() => actuar(resultado.primerPaso)}>{resultado.primerPaso.texto}</button>
-        <ul className="space-y-2">{resultado.otrosPasos.map((p, i) => <li key={i}>
-          <button type="button" disabled={cambiando || !enLinea} className={boton + ' text-left text-[#35695D] underline underline-offset-4'}
+          onClick={() => actuar(primerPaso)}>{primerPaso.texto}</button>
+        <ul className="space-y-2">{otrosPasos.map((p, i) => <li key={i}>
+          <button type="button" disabled={cambiando || !enLinea} className={boton + ' text-left text-[#35695D] hover:bg-[#F1F5F0]'}
             onClick={() => actuar(p)}>{p.texto}</button>
         </li>)}</ul>
         <button type="button" disabled={cambiando} className={boton + ' text-[#35695D]'}
