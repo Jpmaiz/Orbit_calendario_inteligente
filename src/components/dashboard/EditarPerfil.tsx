@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import AvatarPerfil from './AvatarPerfil';
+import CambiarFoto from '../perfil/CambiarFoto';
 import IconoDashboard from './IconoDashboard';
 import NecesitasInternet from '../pwa/NecesitasInternet';
 import { useEnLinea } from '../pwa/useEnLinea';
@@ -24,6 +25,10 @@ export default function EditarPerfil({ nombre, apodo, correo, fotoUrl, focoFoto,
   const [guardando, establecerGuardando] = useState(false);
   const [error, establecerError] = useState<string | null>(null);
   const [guardado, establecerGuardado] = useState(false);
+  const [fotoGuardada, establecerFotoGuardada] = useState<string | null | undefined>(undefined);
+  const [cambiandoFoto, establecerCambiandoFoto] = useState(false);
+  const fotoActual = fotoGuardada === undefined ? fotoUrl : fotoGuardada;
+  const ocupado = guardando || cambiandoFoto;
   const hayCambios = nuevoNombre.trim() !== (apodo ?? '').trim();
   const enLinea = useEnLinea();
 
@@ -36,7 +41,7 @@ export default function EditarPerfil({ nombre, apodo, correo, fotoUrl, focoFoto,
   async function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const valor = nuevoNombre.trim();
-    if (guardando || !hayCambios || !enLinea) return; // vacío = quitar el apodo
+    if (ocupado || !hayCambios || !enLinea) return; // vacío = quitar el apodo
     establecerGuardando(true);
     establecerError(null);
     establecerGuardado(false);
@@ -61,27 +66,28 @@ export default function EditarPerfil({ nombre, apodo, correo, fotoUrl, focoFoto,
 
   return (
     <dialog ref={dialogo} aria-labelledby={`${id}-titulo`} aria-describedby={`${id}-descripcion`}
-      onClose={onCerrar} onCancel={(evento) => { if (guardando) evento.preventDefault(); }}
-      onClick={(evento) => { if (evento.target === dialogo.current && !guardando) dialogo.current?.close(); }}
+      onClose={onCerrar} onCancel={(evento) => { if (ocupado) evento.preventDefault(); }}
+      onClick={(evento) => { if (evento.target === dialogo.current && !ocupado) dialogo.current?.close(); }}
       className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%_-_2rem)] max-w-md overflow-y-auto rounded-[20px] border border-[#E5EAE0] bg-white p-5 text-[#263D34] shadow-xl backdrop:bg-[#142E27]/35 [overflow-wrap:anywhere] md:p-6">
       <div className="flex items-center justify-between gap-3">
         <h2 id={`${id}-titulo`} className="text-xl font-semibold tracking-tight">Editar perfil</h2>
-        <button type="button" disabled={guardando} aria-label="Cerrar editor" onClick={() => dialogo.current?.close()} className={'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#647168] hover:bg-[#F3F7EE] disabled:opacity-50 ' + foco}><IconoDashboard nombre="cerrar" /></button>
+        <button type="button" disabled={ocupado} aria-label="Cerrar editor" onClick={() => dialogo.current?.close()} className={'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#647168] hover:bg-[#F3F7EE] disabled:opacity-50 ' + foco}><IconoDashboard nombre="cerrar" /></button>
       </div>
       <p id={`${id}-descripcion`} className="mt-1 text-sm leading-6 text-[#647168]">Elige cómo quieres que Orbit te llame. Tu nombre de registro no cambia.</p>
-      <form onSubmit={guardar} aria-busy={guardando} className="mt-5 space-y-5">
+      <form onSubmit={guardar} aria-busy={ocupado} className="mt-5 space-y-5">
         <div ref={seccionFoto} tabIndex={-1} role="group" aria-labelledby={`${id}-foto`} aria-describedby={`${id}-foto-ayuda`} className={'rounded-2xl bg-[#F5F8F1] p-4 ' + foco}>
           <div className="flex items-center gap-4">
-            <AvatarPerfil nombre={nuevoNombre.trim() || nombre} fotoUrl={fotoUrl} />
+            <AvatarPerfil nombre={nuevoNombre.trim() || nombre} fotoUrl={fotoActual} onFotoCargada={establecerFotoGuardada} />
             <div className="min-w-0">
               <h3 id={`${id}-foto`} className="text-sm font-semibold">Foto de perfil</h3>
-              <p id={`${id}-foto-ayuda`} className="mt-1 text-xs leading-5 text-[#647168]">La foto de perfil estará disponible próximamente.</p>
+              <p id={`${id}-foto-ayuda`} className="mt-1 text-xs leading-5 text-[#647168]">Elige una foto o usa tus iniciales.</p>
             </div>
           </div>
+          <CambiarFoto fotoUrl={fotoActual} deshabilitado={guardando} onGuardado={establecerFotoGuardada} onOcupadoChange={establecerCambiandoFoto} />
         </div>
         <div>
           <label htmlFor={`${id}-nombre`} className="block text-sm font-medium">Apodo</label>
-          <input ref={campoNombre} id={`${id}-nombre`} name="apodo" autoComplete="nickname" maxLength={MAX_APODO} disabled={guardando} value={nuevoNombre}
+          <input ref={campoNombre} id={`${id}-nombre`} name="apodo" autoComplete="nickname" maxLength={MAX_APODO} disabled={ocupado} value={nuevoNombre}
             placeholder={nombre ?? 'Cómo quieres que te llamemos'} aria-describedby={`${id}-nombre-ayuda`}
             onChange={(evento) => { establecerNombre(evento.target.value); establecerError(null); establecerGuardado(false); }}
             className={'mt-2 min-h-11 w-full min-w-0 rounded-xl border border-[#DDE5D7] bg-white px-3 py-2 text-base disabled:opacity-60 ' + foco} />
@@ -99,8 +105,8 @@ export default function EditarPerfil({ nombre, apodo, correo, fotoUrl, focoFoto,
         {guardando && <p role="status" className="text-sm text-[#647168]">Guardando cambios…</p>}
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#EBEEE6] pt-4">
           <NecesitasInternet className="mr-auto" />
-          <button type="button" disabled={guardando} onClick={() => dialogo.current?.close()} className={'min-h-11 rounded-xl border border-[#DDE5D7] px-4 py-2 text-sm font-medium text-[#35695D] hover:bg-[#F3F7EE] disabled:opacity-50 ' + foco}>{guardado ? 'Cerrar' : 'Cancelar'}</button>
-          <button type="submit" disabled={guardando || !hayCambios || !enLinea} className={'min-h-11 rounded-xl bg-[#234F45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#316457] disabled:cursor-not-allowed disabled:opacity-50 ' + foco}>{guardando ? 'Guardando…' : 'Guardar cambios'}</button>
+          <button type="button" disabled={ocupado} onClick={() => dialogo.current?.close()} className={'min-h-11 rounded-xl border border-[#DDE5D7] px-4 py-2 text-sm font-medium text-[#35695D] hover:bg-[#F3F7EE] disabled:opacity-50 ' + foco}>{guardado ? 'Cerrar' : 'Cancelar'}</button>
+          <button type="submit" disabled={ocupado || !hayCambios || !enLinea} className={'min-h-11 rounded-xl bg-[#234F45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#316457] disabled:cursor-not-allowed disabled:opacity-50 ' + foco}>{guardando ? 'Guardando…' : 'Guardar cambios'}</button>
         </div>
       </form>
     </dialog>
